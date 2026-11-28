@@ -60,6 +60,7 @@ impl DataPro {
                             .id_salt("summary_scroller")
                             .max_width(500.0)
                             .show(ui, |ui| {
+                                ui.label("                                                            ");
                                 if let Some(summary) = &self.visualizer.summary {
                                     ui.collapsing("Client", |ui| {
                                         egui::Grid::new("client_grid")
@@ -116,7 +117,7 @@ impl DataPro {
                                                 ui.monospace(&summary.condition);
                                                 ui.end_row();
                                             });
-                                    });                                            
+                                    });                       
 
                                     ui.collapsing("KSF", |ui| {
                                         ui.monospace(&summary.ksf.pretty_print());
@@ -128,6 +129,32 @@ impl DataPro {
 
                                     ui.collapsing("Timeline", |ui| {
                                         ui.monospace(&summary.timeline.pretty_print());
+                                    }); 
+
+                                    ui.collapsing("Data", |ui| {
+                                        egui::Grid::new("freq_dura_grid")
+                                            .min_col_width(50.0)
+                                            .min_row_height(20.0)
+                                            .show(ui, |ui| {
+                                                ui.monospace("Key");
+                                                ui.monospace("Count");
+                                                ui.monospace("Duration");
+                                                ui.end_row();
+                                                for (k,c) in summary.frequency_data.iter() {
+                                                    ui.monospace(k.symbol_or_name());
+                                                    ui.monospace(c.to_string());
+                                                    ui.end_row();
+                                                }
+                                                for (k, (c,d)) in summary.duration_data.iter() {
+                                                    ui.monospace(k.symbol_or_name());
+                                                    ui.monospace(c.to_string());
+                                                    ui.monospace(d.to_string());
+                                                    ui.end_row();
+                                                }
+
+
+                                            });
+
                                     }); 
 
                                     ui.add_space(32.0);
