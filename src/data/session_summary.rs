@@ -3,6 +3,7 @@ use crate::data::{
     timeline::Timeline,
 };
 use crate::utils::{date_time_string, rounded_f32};
+
 use anyhow::{Context, Result, anyhow};
 use chrono::Local;
 use egui::Key;

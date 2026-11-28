@@ -1,13 +1,14 @@
+use crate::{data::Ksf, utils::rounded_f32};
+
 use anyhow::{Context, Result};
 use egui::Key;
 use indexmap::IndexMap;
+use itertools::Itertools;
 use serde::{Deserialize, Serialize};
 use std::{
     ops::{Deref, DerefMut},
     path::Path,
 };
-
-use crate::{data::Ksf, utils::rounded_f32};
 
 /// Sequence of keypresses and their relative to the start of session
 #[derive(Serialize, Deserialize, Clone, Default, Debug)]
@@ -105,6 +106,12 @@ impl Timeline {
         let active_time = rounded_f32(total_time - pause_time);
 
         (total_time, active_time, pause_time)
+    }
+
+    pub fn pretty_print(&self) -> String {
+        self.iter()
+            .map(|(k, t)| format!("{}, {}", k.symbol_or_name(), t))
+            .join("\n")
     }
 }
 

@@ -69,6 +69,10 @@ impl DataPro {
                                                 ui.label("Client ID:");
                                                 ui.monospace(&summary.client_id);
                                                 ui.end_row();
+
+                                                ui.label("Client Name:");
+                                                ui.monospace(&summary.client_name);
+                                                ui.end_row();
                                             });
                                     }); 
                                     
@@ -120,6 +124,10 @@ impl DataPro {
 
                                     ui.collapsing("Notes", |ui| {
                                         ui.monospace(&summary.notes);
+                                    }); 
+
+                                    ui.collapsing("Timeline", |ui| {
+                                        ui.monospace(&summary.timeline.pretty_print());
                                     }); 
 
                                     ui.add_space(32.0);
