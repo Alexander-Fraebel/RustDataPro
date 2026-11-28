@@ -56,11 +56,11 @@ impl DataPro {
             ui.add_space(8.0);
 
             ui.horizontal(|ui| {
-                if ui.large_button("Select Files").clicked() {
+                if ui.large_button("Select File").clicked() {
                     self.rebuilder.select_file_dialog.pick_file();
                 }
                 ui.add_space(5.0);
-                if ui.large_green_button("Rebuild Files").clicked() {
+                if ui.large_green_button("Rebuild File").clicked() {
                     match self.rebuilder.rebuild_file() {
                         Ok(rebuilt) => {
                             self.rebuilder.rebuild_succeeded = false;
@@ -72,7 +72,7 @@ impl DataPro {
                                 Ok(path.clone()),
                                 &rebuilt
                                     .to_json()
-                                    .expect("unable to convert rebuilt file to json"),
+                                    .expect("unable to convert temp file to json"),
                             ));
 
                             path.pop();
@@ -80,7 +80,7 @@ impl DataPro {
                             quick_error!(
                                 rebuilt
                                     .to_xlsx()
-                                    .expect("unable to convert rebuilt file to xlsx")
+                                    .expect("unable to convert temp file to xlsx")
                                     .save(path)
                                     .context("error saving rebuilt file as xlsx")
                             );

@@ -60,48 +60,73 @@ impl DataPro {
                             .id_salt("summary_scroller")
                             .max_width(500.0)
                             .show(ui, |ui| {
-                                egui::Grid::new("summary_grid")
-                                    .min_col_width(120.0)
-                                    .min_row_height(20.0)
-                                    .show(ui, |ui| {
-                                        if let Some(summary) = &self.visualizer.summary {
-                                            ui.label("Client ID:");
-                                            ui.monospace(&summary.client_id);
-                                            ui.end_row();
+                                if let Some(summary) = &self.visualizer.summary {
+                                    ui.collapsing("Client", |ui| {
+                                        egui::Grid::new("client_grid")
+                                            .min_col_width(120.0)
+                                            .min_row_height(20.0)
+                                            .show(ui, |ui| {
+                                                ui.label("Client ID:");
+                                                ui.monospace(&summary.client_id);
+                                                ui.end_row();
+                                            });
+                                    }); 
+                                    
+                                    ui.collapsing("Staff", |ui| {
+                                        egui::Grid::new("staff_grid")
+                                            .min_col_width(120.0)
+                                            .min_row_height(20.0)
+                                            .show(ui, |ui| {
+                                                ui.label("Case Manager:");
+                                                ui.monospace(&summary.case_manager);
+                                                ui.end_row();
 
-                                            ui.label("Assessment:");
-                                            ui.monospace(&summary.assessment);
-                                            ui.end_row();
+                                                ui.label("Primary Therapist:");
+                                                ui.monospace(&summary.primary_therapist);
+                                                ui.end_row();
 
-                                            ui.label("Condition:");
-                                            ui.monospace(&summary.condition);
-                                            ui.end_row();
-
-                                            ui.label("Session Start Time:");
-                                            ui.monospace(&summary.session_start_time);
-                                            ui.end_row();
-
-                                            ui.label("Notes:");
-                                            ui.monospace(&summary.notes);
-                                            ui.end_row();
-
-                                            ui.label("Case Manager:");
-                                            ui.monospace(&summary.case_manager);
-                                            ui.end_row();
-
-                                            ui.label("Primary Therapist:");
-                                            ui.monospace(&summary.primary_therapist);
-                                            ui.end_row();
-
-                                            ui.label("KSF:");
-                                            ui.monospace(&summary.ksf.pretty_print());
-                                            ui.end_row();
-
-                                            ui.add_space(32.0);
-                                        } else {
-                                            ui.monospace("No File Selected");
-                                        } 
+                                                ui.label("Therapist");
+                                                ui.monospace(&summary.therapist);
+                                                ui.end_row();
+                                                
+                                                ui.label("Data Collector");
+                                                ui.monospace(&summary.data_collector);
+                                                ui.end_row();
+                                            });
                                     });
+
+                                    ui.collapsing("Session", |ui| {
+                                        egui::Grid::new("staff_grid")
+                                            .min_col_width(120.0)
+                                            .min_row_height(20.0)
+                                            .show(ui, |ui| {
+                                                ui.label("Start Time:");
+                                                ui.monospace(&summary.session_start_time);
+                                                ui.end_row();
+
+                                                ui.label("Assessment:");
+                                                ui.monospace(&summary.assessment);
+                                                ui.end_row();
+
+                                                ui.label("Condition:");
+                                                ui.monospace(&summary.condition);
+                                                ui.end_row();
+                                            });
+                                    });                                            
+
+                                    ui.collapsing("KSF", |ui| {
+                                        ui.monospace(&summary.ksf.pretty_print());
+                                    }); 
+
+                                    ui.collapsing("Notes", |ui| {
+                                        ui.monospace(&summary.notes);
+                                    }); 
+
+                                    ui.add_space(32.0);
+                                } else {
+                                    ui.monospace("No File Selected");
+                                } 
+                                    
                 });
 
             ui.add_space(32.0);
