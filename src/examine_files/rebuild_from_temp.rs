@@ -53,7 +53,7 @@ impl DataPro {
             ui.add_space(15.0);
 
             ui.label("Take a temp file and create the normal session summary files (json and xlsx) from it.");
-            ui.add_space(5.0);
+            ui.add_space(8.0);
 
             ui.horizontal(|ui| {
                 if ui.large_button("Select Files").clicked() {

@@ -9,7 +9,7 @@ use crate::{
     display_control::{DisplayControl, Page},
     examine_files::{
         IoaPage, collated::CollatePage, merge_files::MergeFiles, rebuild_from_temp::RebuilderPage,
-        view_file::VisualizeFile,
+        visualizer::VisualizeFile,
     },
     pages::{
         CreateClient, EditAssessments, EditKsfData, PrepareSession, SessionPage, Shuffler, Timers,

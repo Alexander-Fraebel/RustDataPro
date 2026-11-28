@@ -122,6 +122,27 @@ impl Ksf {
         self.dura_keys().contains(key)
     }
 
+    pub fn pretty_print(&self) -> String {
+        let mut out = String::new();
+        out.push_str("Frequency\n");
+        out.push_str(
+            &self
+                .freq
+                .iter()
+                .map(|(k, d)| format!("  {}, {d}", k.symbol_or_name()))
+                .join("\n"),
+        );
+        out.push_str("\nDuration\n");
+        out.push_str(
+            &self
+                .dura
+                .iter()
+                .map(|(k, d)| format!("  {}, {d}", k.symbol_or_name()))
+                .join("\n"),
+        );
+        out
+    }
+
     pub fn example() -> Ksf {
         serde_json::from_str(&super::expand_num_names(
             r#"{
