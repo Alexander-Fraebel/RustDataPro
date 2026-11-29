@@ -61,13 +61,7 @@ impl Serialize for OneDecimal {
     where
         S: Serializer,
     {
-        if !self.0.is_finite() {
-            panic!("cannot serialize NaN or Infinity")
-        }
-
-        let formatted = format!("{:.1}", self.0);
-        let raw = RawValue::from_string(formatted).expect("cannot serialize NaN or Infinity");
-        raw.serialize(serializer)
+        serialize_one_decimal(&self.0, serializer)
     }
 }
 
@@ -79,9 +73,9 @@ where
         panic!("cannot serialize NaN or Infinity")
     }
 
-    let formatted = format!("{:.1}", val);
-    let raw = RawValue::from_string(formatted).expect("cannot serialize NaN or Infinity");
-    raw.serialize(serializer)
+    RawValue::from_string(format!("{:.1}", val))
+        .expect("cannot serialize NaN or Infinity")
+        .serialize(serializer)
 }
 
 #[macro_export]
