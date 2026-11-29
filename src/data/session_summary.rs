@@ -3,7 +3,7 @@ use crate::data::{
     ClientAndSessionInfo, DataCollectionType, KSF_REGEX, Ksf, SessionInfo, TEMP_TIMELINE,
     serialize_one_decimal, timeline::Timeline,
 };
-use crate::utils::{date_time_string, rounded_f32};
+use crate::utils::{date_time_string, overwrite_file, rounded_f32};
 
 use anyhow::{Context, Result, anyhow};
 use chrono::Local;
@@ -15,7 +15,7 @@ use rand_distr::Distribution;
 use rust_xlsxwriter::*;
 use serde::{Deserialize, Serialize, Serializer};
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 fn serialize_duration_data<S>(
     map: &IndexMap<Key, (u32, f32)>,
@@ -66,6 +66,27 @@ pub struct SessionSummary {
 }
 
 impl SessionSummary {
+    pub fn save_to_folder(&self, path: PathBuf) -> Result<()> {
+        let stem = &self.file_name_stem();
+        let mut json_file_name = path.join(&format!("{stem}.json"));
+        let mut ex = String::new();
+        while json_file_name.exists() {
+            ex.push_str("_ex");
+            json_file_name.pop();
+            json_file_name = json_file_name.join(&format!("{stem}{ex}.json"));
+        }
+        overwrite_file(Ok(json_file_name.clone()), &self.to_json()?)?;
+
+        // let toml_file_name = path.join(&format!("{stem}{ex}.toml"));
+        // overwrite_file(Ok(toml_file_name), &self.to_toml()?)?;
+
+        let mut workbook = self.to_xlsx()?;
+        let xlsx_file_name = path.join(&format!("{stem}{ex}.xlsx"));
+        workbook.save(xlsx_file_name)?;
+
+        Ok(())
+    }
+
     /// Rebuild a SessionSummary from a temp file.
     pub fn rebuild(text: &str) -> Result<SessionSummary> {
         let mut out = Self::default();
@@ -412,7 +433,6 @@ impl SessionSummary {
         seed: u64,
     ) {
         use rand::{RngExt, make_rng, rngs::StdRng, seq::IndexedRandom};
-        use std::fs::File;
 
         let client = &data.client;
 
@@ -524,13 +544,8 @@ impl SessionSummary {
             data_collection_type: session_data.data_collection_type.clone(),
         };
 
-        let pfile = File::create(path.join(prim.json_file_name())).unwrap();
-        let mut writer = std::io::BufWriter::new(pfile);
-        std::io::Write::write_all(&mut writer, prim.to_json().unwrap().as_bytes()).unwrap();
-        std::io::Write::flush(&mut writer).unwrap();
-
-        let mut workbook = prim.to_xlsx().unwrap();
-        workbook.save(path.join(prim.xlsx_file_name())).unwrap();
+        prim.save_to_folder(path.clone())
+            .expect("error saving simulated data");
 
         // Create reli data that is slightly different
         if include_reli {
@@ -599,13 +614,8 @@ impl SessionSummary {
                 notes: String::from("SIMULATED"),
             };
 
-            let rfile = File::create(path.join(reli.json_file_name())).unwrap();
-            let mut writer = std::io::BufWriter::new(rfile);
-            std::io::Write::write_all(&mut writer, reli.to_json().unwrap().as_bytes()).unwrap();
-            std::io::Write::flush(&mut writer).unwrap();
-
-            let mut workbook = reli.to_xlsx().unwrap();
-            workbook.save(path.join(reli.xlsx_file_name())).unwrap();
+            reli.save_to_folder(path)
+                .expect("error saving simulated data");
         }
     }
 }

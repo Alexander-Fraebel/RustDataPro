@@ -96,5 +96,20 @@ macro_rules! to_and_from_json {
                     .context(format!("unable to convert {} to json", $context))?,
             ))
         }
+
+        // pub fn from_toml_file(file_path: &Path) -> Result<Self> {
+        //     Self::from_toml(&std::fs::read_to_string(file_path)?)
+        // }
+
+        // pub fn from_toml(toml: &str) -> Result<Self> {
+        //     toml::from_str(&crate::data::expand_num_names(toml))
+        //         .context(format!("unable to build {} from toml", $context))
+        // }
+
+        // pub fn to_toml(&self) -> Result<String> {
+        //     let t: toml::Value = serde_json::from_str(&self.to_json()?)?;
+        //     Ok(toml::to_string_pretty(&t)
+        //         .context(format!("unable to convert {} to toml", $context))?)
+        // }
     };
 }

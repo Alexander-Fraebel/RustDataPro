@@ -3,7 +3,7 @@ use crate::{
     data::{ClientAndSessionInfo, timeline::Timeline},
     quick_error,
     utils::{
-        ClickedKeys, overwrite_file, rounded_f32,
+        ClickedKeys, rounded_f32,
         timer::{
             Timer, TimerStatus, view_paused_timer_hms, view_stopwatch_hms, view_total_time_hms,
         },
@@ -286,19 +286,6 @@ impl DataPro {
         // Load the summary information that is known without calculations.
         let mut output_data = self.blank_session_results();
 
-        // Create the filename stem and append _ex as needed to avoid conflict
-        let stem = &output_data.file_name_stem();
-        let mut json_file_name = self
-            .path_assessment_condition_dir()
-            .join(&format!("{stem}.json"));
-        let mut ex = String::new();
-        while json_file_name.exists() {
-            ex.push_str("_ex");
-            json_file_name.pop();
-            json_file_name = json_file_name.join(&format!("{stem}{ex}.json"));
-        }
-        output_data.notes.push_str(&ex);
-
         let mut fre_data: IndexMap<Key, u32> = IndexMap::new();
         for (t, k, _desc) in self.session.freq_keys.iter() {
             fre_data.insert(*k, *t);
@@ -315,16 +302,7 @@ impl DataPro {
         output_data.active_time = rounded_f32(self.session.main_timer.active_time());
         output_data.timeline = self.session.timeline.clone();
 
-        overwrite_file(Ok(json_file_name), &output_data.to_json()?)?;
-
-        // After saving the results file make the Excel file
-        let mut workbook = output_data.to_xlsx()?;
-
-        let xlsx_file_name = self
-            .path_assessment_condition_dir()
-            .join(&format!("{stem}{ex}.xlsx"));
-
-        workbook.save(xlsx_file_name)?;
+        output_data.save_to_folder(self.path_assessment_condition_dir())?;
 
         self.data.increment_current_session();
         self.overwrite_assessments()?;
