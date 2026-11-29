@@ -1,6 +1,7 @@
+use crate::data::OneDecimal;
 use crate::data::{
     ClientAndSessionInfo, DataCollectionType, KSF_REGEX, Ksf, SessionInfo, TEMP_TIMELINE,
-    timeline::Timeline,
+    serialize_one_decimal, timeline::Timeline,
 };
 use crate::utils::{date_time_string, rounded_f32};
 
@@ -12,12 +13,26 @@ use itertools::Itertools;
 use rand::SeedableRng;
 use rand_distr::Distribution;
 use rust_xlsxwriter::*;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 use std::collections::HashMap;
 use std::path::Path;
 
+fn serialize_duration_data<S>(
+    map: &IndexMap<Key, (u32, f32)>,
+    serializer: S,
+) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+{
+    serializer.collect_map(
+        map.iter()
+            .map(|(k, (count, val))| (k, (count, OneDecimal(*val)))),
+    )
+}
+
 /// Output of a single session. Includes the Client and Session data along with the recorded keypresses and times, and the KSF to translate those.
 #[derive(Debug, Serialize, Deserialize, Clone, Default)]
+
 pub struct SessionSummary {
     // Client information
     pub client_name: String,
@@ -28,10 +43,14 @@ pub struct SessionSummary {
     pub days_since_admission: i32,
     pub location: String,
     // Summary information
+    #[serde(serialize_with = "serialize_one_decimal")]
     pub total_time: f32,
+    #[serde(serialize_with = "serialize_one_decimal")]
     pub active_time: f32,
+    #[serde(serialize_with = "serialize_one_decimal")]
     pub pause_time: f32,
     pub frequency_data: IndexMap<Key, u32>,
+    #[serde(serialize_with = "serialize_duration_data")]
     pub duration_data: IndexMap<Key, (u32, f32)>,
     // Notes
     pub notes: String,

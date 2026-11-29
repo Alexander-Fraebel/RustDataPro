@@ -12,6 +12,8 @@ pub use client_and_session_data::*;
 pub use client_info::*;
 pub use ioa_data::*;
 pub use ksf_data::*;
+use serde::{Serialize, Serializer};
+use serde_json::value::RawValue;
 pub use session_info::*;
 pub use session_summary::*;
 pub use timeline::*;
@@ -50,6 +52,36 @@ const NUM_REPLACE: &'static str = r#""Num$1""#;
 /// Rename numbers to number key names that Egui will recognize
 pub fn expand_num_names(text: &str) -> String {
     NUM_FIND.replace_all(&text, NUM_REPLACE).to_string()
+}
+
+struct OneDecimal(f32);
+
+impl Serialize for OneDecimal {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        if !self.0.is_finite() {
+            panic!("cannot serialize NaN or Infinity")
+        }
+
+        let formatted = format!("{:.1}", self.0);
+        let raw = RawValue::from_string(formatted).expect("cannot serialize NaN or Infinity");
+        raw.serialize(serializer)
+    }
+}
+
+fn serialize_one_decimal<S>(val: &f32, serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+{
+    if !val.is_finite() {
+        panic!("cannot serialize NaN or Infinity")
+    }
+
+    let formatted = format!("{:.1}", val);
+    let raw = RawValue::from_string(formatted).expect("cannot serialize NaN or Infinity");
+    raw.serialize(serializer)
 }
 
 #[macro_export]

@@ -6,8 +6,9 @@ use anyhow::Context;
 use egui_file_dialog::FileDialog;
 use std::path::PathBuf;
 
-const WIDE_COL_WIDTH: f32 = 110.0;
-const NARROW_COL_WIDTH: f32 = 40.0;
+const WIDE_COL_WIDTH: f32 = 90.0;
+const NARROW_COL_WIDTH: f32 = 30.0;
+const ROW_HEIGHT: f32 = 20.0;
 
 #[derive(Default)]
 pub struct VisualizeFile {
@@ -88,7 +89,8 @@ impl DataPro {
                         ui.collapsing("Client", |ui| {
                             egui::Grid::new("client_grid")
                                 .min_col_width(WIDE_COL_WIDTH)
-                                .min_row_height(10.0)
+                                .min_row_height(ROW_HEIGHT)
+                                .striped(true)
                                 .show(ui, |ui| {
                                     ui.label("ID");
                                     ui.monospace(&summary.client_id);
@@ -103,17 +105,18 @@ impl DataPro {
                         ui.collapsing("Staff", |ui| {
                             egui::Grid::new("staff_grid")
                                 .min_col_width(WIDE_COL_WIDTH)
-                                .min_row_height(10.0)
+                                .min_row_height(ROW_HEIGHT)
+                                .striped(true)
                                 .show(ui, |ui| {
                                     ui.label("Case Manager");
                                     ui.monospace(&summary.case_manager);
                                     ui.end_row();
 
-                                    ui.label("Primary");
+                                    ui.label("Primary\n  Therapist");
                                     ui.monospace(&summary.primary_therapist);
                                     ui.end_row();
 
-                                    ui.label("Therapist");
+                                    ui.label("Session\n  Therapist");
                                     ui.monospace(&summary.therapist);
                                     ui.end_row();
                                     
@@ -126,7 +129,8 @@ impl DataPro {
                         ui.collapsing("Session", |ui| {
                             egui::Grid::new("staff_grid")
                                 .min_col_width(WIDE_COL_WIDTH)
-                                .min_row_height(10.0)
+                                .min_row_height(ROW_HEIGHT)
+                                .striped(true)
                                 .show(ui, |ui| {
                                     ui.label("Start Time");
                                     ui.monospace(&summary.session_start_time);
@@ -174,7 +178,7 @@ impl DataPro {
                             ui.heading("Frequency");
                             egui::Grid::new("freq_grid")
                                 .min_col_width(NARROW_COL_WIDTH)
-                                .min_row_height(5.0)                                            
+                                .min_row_height(ROW_HEIGHT)                                            
                                 .striped(true)
                                 .show(ui, |ui| {
                                     ui.strong("Key");
@@ -189,7 +193,7 @@ impl DataPro {
                             ui.heading("Duration");
                             egui::Grid::new("dura_grid")
                                 .min_col_width(NARROW_COL_WIDTH)
-                                .min_row_height(5.0)
+                                .min_row_height(ROW_HEIGHT)
                                 .striped(true)
                                 .show(ui, |ui| {
                                     ui.strong("Key");

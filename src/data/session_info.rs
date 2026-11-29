@@ -1,3 +1,4 @@
+use crate::data::serialize_one_decimal;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::{fmt::Display, path::Path};
@@ -55,10 +56,12 @@ pub struct SessionInfo {
     #[serde(skip_serializing)]
     #[serde(skip_deserializing)]
     pub limit_active_time: bool,
+    #[serde(serialize_with = "serialize_one_decimal")]
     pub max_active_time: f32,
     #[serde(skip_serializing)]
     #[serde(skip_deserializing)]
     pub limit_total_time: bool,
+    #[serde(serialize_with = "serialize_one_decimal")]
     pub max_total_time: f32,
 }
 

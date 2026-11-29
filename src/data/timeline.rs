@@ -1,18 +1,28 @@
-use crate::{data::Ksf, utils::rounded_f32};
+use crate::{
+    data::{Ksf, OneDecimal},
+    utils::rounded_f32,
+};
 
 use anyhow::{Context, Result};
 use egui::Key;
 use indexmap::IndexMap;
 use itertools::Itertools;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 use std::{
     ops::{Deref, DerefMut},
     path::Path,
 };
 
+fn serialize_timeline<S>(items: &[(Key, f32)], serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+{
+    serializer.collect_seq(items.iter().map(|(k, v)| (k, OneDecimal(*v))))
+}
+
 /// Sequence of keypresses and their relative to the start of session
 #[derive(Serialize, Deserialize, Clone, Default, Debug)]
-pub struct Timeline(Vec<(Key, f32)>);
+pub struct Timeline(#[serde(serialize_with = "serialize_timeline")] Vec<(Key, f32)>);
 
 impl Timeline {
     /// Build a Timeline from a string slice formatted so that each line is formatted as: KEY,TIME
