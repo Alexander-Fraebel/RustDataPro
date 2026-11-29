@@ -13,6 +13,7 @@ macro_rules! simple_custom_button {
 
 pub const DEFAULT_LARGE_BUTTOM_DIMS: (f32, f32) = (110.0, 40.0);
 pub trait DataProUiElements {
+    fn monostrong(&mut self, text: &'static str) -> Response;
     fn large_button(&mut self, text: &'static str) -> Response;
     fn large_green_button(&mut self, text: &'static str) -> Response;
     fn large_red_button(&mut self, text: &'static str) -> Response;
@@ -23,6 +24,10 @@ pub trait DataProUiElements {
 }
 
 impl DataProUiElements for Ui {
+    fn monostrong(&mut self, text: &'static str) -> Response {
+        self.label(RichText::new(text).strong().monospace())
+    }
+
     fn large_button(&mut self, text: &'static str) -> Response {
         self.add_sized(
             DEFAULT_LARGE_BUTTOM_DIMS,

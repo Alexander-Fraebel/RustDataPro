@@ -1,11 +1,13 @@
 use crate::{
-    app::DataPro,
-    data::SessionSummary,
-    utils::{ui_elements::DataProUiElements, windows_error_dialog},
+    app::DataPro, data::SessionSummary, quick_error, utils::{ui_elements::DataProUiElements, windows_error_dialog},
 };
 
+use anyhow::Context;
 use egui_file_dialog::FileDialog;
 use std::path::PathBuf;
+
+const WIDE_COL_WIDTH: f32 = 110.0;
+const NARROW_COL_WIDTH: f32 = 40.0;
 
 #[derive(Default)]
 pub struct VisualizeFile {
@@ -48,119 +50,187 @@ impl DataPro {
             self.client_picker(ui);
             ui.add_space(15.0);
 
-            ui.label("View the data from a RustDataPro JSON file. These files can also be opened in Notepad.");
+            ui.label("View the raw data from a RustDataPro JSON file. These files can also be opened in Notepad or in a JSON reader.");
             ui.add_space(8.0);
 
-            if ui.large_button("Select File").clicked() {
-                self.visualizer.file_dialog.pick_file();
-            }
+            ui.horizontal(|ui| {
+                if ui.large_button("Select File").clicked() {
+                    self.visualizer.file_dialog.pick_file();
+                };
+                ui.add_enabled_ui(self.visualizer.summary.is_some(), |ui| {
+                    if ui.large_button("Create Excel Summary").clicked() {
+                        if let Some(summary) = &self.visualizer.summary {
+                            match summary.to_xlsx() {
+                                Ok(mut xlsx) => {
+                                    let name = summary.xlsx_file_name();
+                                    let mut path = self.visualizer.select_path.clone();
+                                    path.pop();
+                                    path.push(name);
+                                    quick_error!(xlsx.save(path).context("unable to save xlsx file"));
+                                },
+                                Err(e) => windows_error_dialog(e),
+                            };
+                            
+                        }
+                    };
+                });
+
+            });
+
             ui.add_space(8.0);
 
             egui::ScrollArea::vertical()
-                            .id_salt("summary_scroller")
-                            .max_width(500.0)
-                            .show(ui, |ui| {
-                                ui.label("                                                            ");
-                                if let Some(summary) = &self.visualizer.summary {
-                                    ui.collapsing("Client", |ui| {
-                                        egui::Grid::new("client_grid")
-                                            .min_col_width(120.0)
-                                            .min_row_height(20.0)
-                                            .show(ui, |ui| {
-                                                ui.label("Client ID:");
-                                                ui.monospace(&summary.client_id);
-                                                ui.end_row();
+                .id_salt("summary_scroller")
+                .max_width(500.0)
+                .show(ui, |ui| {
+                    ui.label("                                                                                                                        ");
+                    if let Some(summary) = &self.visualizer.summary {
+                        ui.collapsing("Client", |ui| {
+                            egui::Grid::new("client_grid")
+                                .min_col_width(WIDE_COL_WIDTH)
+                                .min_row_height(10.0)
+                                .show(ui, |ui| {
+                                    ui.label("ID");
+                                    ui.monospace(&summary.client_id);
+                                    ui.end_row();
 
-                                                ui.label("Client Name:");
-                                                ui.monospace(&summary.client_name);
-                                                ui.end_row();
-                                            });
-                                    }); 
+                                    ui.label("Name");
+                                    ui.monospace(&summary.client_name);
+                                    ui.end_row();
+                                });
+                        }); 
+                        
+                        ui.collapsing("Staff", |ui| {
+                            egui::Grid::new("staff_grid")
+                                .min_col_width(WIDE_COL_WIDTH)
+                                .min_row_height(10.0)
+                                .show(ui, |ui| {
+                                    ui.label("Case Manager");
+                                    ui.monospace(&summary.case_manager);
+                                    ui.end_row();
+
+                                    ui.label("Primary");
+                                    ui.monospace(&summary.primary_therapist);
+                                    ui.end_row();
+
+                                    ui.label("Therapist");
+                                    ui.monospace(&summary.therapist);
+                                    ui.end_row();
                                     
-                                    ui.collapsing("Staff", |ui| {
-                                        egui::Grid::new("staff_grid")
-                                            .min_col_width(120.0)
-                                            .min_row_height(20.0)
-                                            .show(ui, |ui| {
-                                                ui.label("Case Manager:");
-                                                ui.monospace(&summary.case_manager);
-                                                ui.end_row();
+                                    ui.label("Data Collector");
+                                    ui.monospace(&summary.data_collector);
+                                    ui.end_row();
+                                });
+                        });
 
-                                                ui.label("Primary Therapist:");
-                                                ui.monospace(&summary.primary_therapist);
-                                                ui.end_row();
+                        ui.collapsing("Session", |ui| {
+                            egui::Grid::new("staff_grid")
+                                .min_col_width(WIDE_COL_WIDTH)
+                                .min_row_height(10.0)
+                                .show(ui, |ui| {
+                                    ui.label("Start Time");
+                                    ui.monospace(&summary.session_start_time);
+                                    ui.end_row();
 
-                                                ui.label("Therapist");
-                                                ui.monospace(&summary.therapist);
-                                                ui.end_row();
-                                                
-                                                ui.label("Data Collector");
-                                                ui.monospace(&summary.data_collector);
-                                                ui.end_row();
-                                            });
-                                    });
+                                    ui.label("DOA");
+                                    ui.monospace(&summary.days_since_admission.to_string());
+                                    ui.end_row();
 
-                                    ui.collapsing("Session", |ui| {
-                                        egui::Grid::new("staff_grid")
-                                            .min_col_width(120.0)
-                                            .min_row_height(20.0)
-                                            .show(ui, |ui| {
-                                                ui.label("Start Time:");
-                                                ui.monospace(&summary.session_start_time);
-                                                ui.end_row();
+                                    ui.label("Number");
+                                    ui.monospace(&summary.session_number.to_string());
+                                    ui.end_row();
 
-                                                ui.label("Assessment:");
-                                                ui.monospace(&summary.assessment);
-                                                ui.end_row();
+                                    ui.label("Assessment");
+                                    ui.monospace(&summary.assessment);
+                                    ui.end_row();
 
-                                                ui.label("Condition:");
-                                                ui.monospace(&summary.condition);
-                                                ui.end_row();
-                                            });
-                                    });                       
+                                    ui.label("Condition");
+                                    ui.monospace(&summary.condition);
+                                    ui.end_row();
+                                    
+                                    ui.label("Data Type");
+                                    ui.monospace(&summary.data_collection_type.to_string());
+                                    ui.end_row();
 
-                                    ui.collapsing("KSF", |ui| {
-                                        ui.monospace(&summary.ksf.pretty_print());
-                                    }); 
+                                    ui.label("Total Time");
+                                    ui.monospace(format!("{:.1}",summary.total_time));
+                                    ui.end_row();
 
-                                    ui.collapsing("Notes", |ui| {
-                                        ui.monospace(&summary.notes);
-                                    }); 
+                                    ui.label("Active Time");
+                                    ui.monospace(format!("{:.1}",summary.active_time));
+                                    ui.end_row();
 
-                                    ui.collapsing("Timeline", |ui| {
-                                        ui.monospace(&summary.timeline.pretty_print());
-                                    }); 
+                                    ui.label("Paused Time");
+                                    ui.monospace(format!("{:.1}",summary.pause_time));
+                                    ui.end_row();
+                                });
+                        });                       
 
-                                    ui.collapsing("Data", |ui| {
-                                        egui::Grid::new("freq_dura_grid")
-                                            .min_col_width(50.0)
-                                            .min_row_height(20.0)
-                                            .show(ui, |ui| {
-                                                ui.monospace("Key");
-                                                ui.monospace("Count");
-                                                ui.monospace("Duration");
-                                                ui.end_row();
-                                                for (k,c) in summary.frequency_data.iter() {
-                                                    ui.monospace(k.symbol_or_name());
-                                                    ui.monospace(c.to_string());
-                                                    ui.end_row();
-                                                }
-                                                for (k, (c,d)) in summary.duration_data.iter() {
-                                                    ui.monospace(k.symbol_or_name());
-                                                    ui.monospace(c.to_string());
-                                                    ui.monospace(d.to_string());
-                                                    ui.end_row();
-                                                }
+                        ui.collapsing("Data", |ui| {
+                            ui.heading("Frequency");
+                            egui::Grid::new("freq_grid")
+                                .min_col_width(NARROW_COL_WIDTH)
+                                .min_row_height(5.0)                                            
+                                .striped(true)
+                                .show(ui, |ui| {
+                                    ui.strong("Key");
+                                    ui.strong("Count");
+                                    ui.end_row();
+                                    for (k,c) in summary.frequency_data.iter() {
+                                        ui.monospace(k.symbol_or_name());
+                                        ui.monospace(c.to_string());
+                                        ui.end_row();
+                                    }                                            
+                            });
+                            ui.heading("Duration");
+                            egui::Grid::new("dura_grid")
+                                .min_col_width(NARROW_COL_WIDTH)
+                                .min_row_height(5.0)
+                                .striped(true)
+                                .show(ui, |ui| {
+                                    ui.strong("Key");
+                                    ui.strong("Bouts");
+                                    ui.strong("Duration");
+                                    ui.end_row();
+                                    for (k, (c,d)) in summary.duration_data.iter() {
+                                        ui.monospace(k.symbol_or_name());
+                                        ui.monospace(c.to_string());
+                                        ui.monospace(format!("{:.1}",d));
+                                        ui.end_row();
+                                    }
+                            });
 
+                        });
 
-                                            });
+                        ui.collapsing("KSF", |ui| {
+                            ui.monospace(&summary.ksf.pretty_print());
+                        }); 
 
-                                    }); 
+                        ui.collapsing("Notes", |ui| {
+                            ui.monospace(&summary.notes);
+                        }); 
 
-                                    ui.add_space(32.0);
-                                } else {
-                                    ui.monospace("No File Selected");
-                                } 
+                        ui.collapsing("Timeline", |ui| {
+                            egui::Grid::new("timeline_grid")
+                                .min_col_width(NARROW_COL_WIDTH)
+                                .min_row_height(5.0)
+                                .striped(true)
+                                .show(ui, |ui| {
+                                    ui.strong("Key");
+                                    ui.strong("Time");
+                                    ui.end_row();
+                                    for (k,t) in summary.timeline.iter() {
+                                        ui.monospace(k.symbol_or_name());
+                                        ui.monospace(format!("{:.1}",t));
+                                        ui.end_row();
+                                    }                                            
+                            });
+                        }); 
+
+                        ui.add_space(32.0);
+                    } else {
+                        ui.heading("No File Selected");
+                    } 
                                     
                 });
 

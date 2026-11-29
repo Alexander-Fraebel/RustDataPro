@@ -27,7 +27,7 @@ impl DataPro {
                 });
             });                      
             ui.add_space(5.0);
-            if ui.button("Manually Set Dark Mode").clicked() {
+            if ui.button("Set Dark Mode").clicked() {
                 ui.ctx().set_visuals(egui::Visuals::dark());
             }
             ui.add_space(10.0);
