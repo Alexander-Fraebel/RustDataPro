@@ -152,6 +152,10 @@ impl DataPro {
                                     ui.monospace(&summary.data_collection_type.to_string());
                                     ui.end_row();
 
+                                    ui.label("Location");
+                                    ui.monospace(&summary.location);
+                                    ui.end_row();
+
                                     ui.label("Total Time");
                                     ui.monospace(format!("{:.1}",summary.total_time));
                                     ui.end_row();

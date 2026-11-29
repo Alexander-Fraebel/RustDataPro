@@ -1,10 +1,10 @@
 [package]
 name = "datapro"
-version = "0.1.6"
+version = "0.1.7"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 include = ["LICENSE-APACHE", "LICENSE-MIT", "**/*.rs", "Cargo.toml"]
-rust-version = "1.98"
+rust-version = "1.100.1"
 
 [package.metadata.docs.rs]
 all-features = true
@@ -12,14 +12,14 @@ all-features = true
 targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "wasm32-unknown-unknown"]
 
 [dependencies]
-egui = "0.36.0"
-eframe = { version = "0.36.0", features = ["persistence"] }
-egui_extras = {version = "0.36.0", features = ["image", "all_loaders"] }
-egui-file-dialog = "0.15"
+egui = "0.37.0"
+eframe = { version = "0.37.0", features = ["persistence"] }
+egui_extras = {version = "0.37.0", features = ["image", "all_loaders"] }
+egui-file-dialog = "0.16"
 log = "0.4.27"
 chrono = "0.4.45"
 itertools = "0.15.0"
-csv = "1.4.0"
+#csv = "1.4.0"
 anyhow = "1.0.103"
 serde = "1.0.228"
 serde_json = { version = "1.0.150", features = ["preserve_order"] }
@@ -33,7 +33,7 @@ regex = "1.13.1"
 # native:
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 env_logger = "0.11.8"
-wgpu = { version = "27", features = ["vulkan", "metal", "dx12"] }
+#wgpu = { version = "27", features = ["vulkan", "metal", "dx12"] }
 
 # web:
 [target.'cfg(target_arch = "wasm32")'.dependencies]

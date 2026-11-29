@@ -25,7 +25,7 @@ impl DataPro {
             }
             ui.add_space(16.0);
 
-            if ui.large_button("Visualize JSON File").clicked() {
+            if ui.large_button("View JSON File").clicked() {
                 self.go_to_visualizer();
             }
         });
