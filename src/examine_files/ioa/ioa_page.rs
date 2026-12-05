@@ -125,7 +125,7 @@ impl IoaDataMap {
 
 pub struct IoaPage {
     pub ioa_finished: bool,
-    pub strict: bool, // if true, ignore intervals with no data from either recorder when calculating reliability, defaults to true
+    // pub strict: bool, // if true, ignore intervals with no data from either recorder when calculating reliability, defaults to true
     pub none_val: f32,
     pub select_file_dialog: FileDialog,
     pub select_path: PathBuf,
@@ -139,7 +139,7 @@ impl Default for IoaPage {
     fn default() -> Self {
         Self {
             ioa_finished: false,
-            strict: true,
+            // strict: true,
             none_val: f32::NAN,
             select_file_dialog: FileDialog::new(),
             select_path: PathBuf::default(),
@@ -296,6 +296,13 @@ impl DataPro {
                     Err(e) => windows_error_dialog(e),
                 }
             }
+            if !self.ioa_page.data.is_empty() {
+                let first = *self.ioa_page.data.first_key_value().unwrap().0;
+                let last = *self.ioa_page.data.last_key_value().unwrap().0;
+                for i in first..last {
+                    self.ioa_page.data.entry(i).or_insert((None, None));
+                }
+            }
         }
 
         if let Some(idx) = self.ioa_page.deleted_row {
@@ -319,12 +326,17 @@ impl DataPro {
                 }
             });
             ui.add_space(5.0);
+            if ui.large_button("Ignore All Errors").clicked() {
+                todo!("remove all pairs with at least one error")
+            }
+
+            ui.add_space(5.0);
 
             ui.group(|ui| {
                 egui::containers::ScrollArea::vertical()
                     .content_margin(15.0)
-                    .min_scrolled_height(200.0)
-                    .max_height(200.0)
+                    .min_scrolled_height(250.0)
+                    .max_height(250.0)
                     .id_salt("prim_info_area")
                     .show(ui, |ui| {
                         egui::Grid::new("compare_prim_and_reli_grid")
@@ -340,13 +352,13 @@ impl DataPro {
                                 for (idx, (p, r)) in self.ioa_page.data.0.iter() {
                                     match (p, r) {
                                         (None, None) => {
-                                            ui.monospace(red_text("ERROR"));
+                                            ui.monospace(red_text("---Missing---"));
                                             ui.monospace("");
-                                            ui.monospace(red_text("ERROR"));
+                                            ui.monospace(red_text("---Missing---"));
                                             ui.monospace("");
                                         }
                                         (None, Some((_, path))) => {
-                                            ui.monospace(red_text("Missing!"));
+                                            ui.monospace("---Missing---");
                                             ui.monospace("");
                                             ui.monospace(quick_file_name(&path));
                                             ui.monospace("");
@@ -354,7 +366,7 @@ impl DataPro {
                                         (Some((_, path)), None) => {
                                             ui.monospace(quick_file_name(&path));
                                             ui.monospace("");
-                                            ui.monospace(red_text("Missing!"));
+                                            ui.monospace("---Missing---");
                                             ui.monospace("");
                                         }
                                         (Some((p_res, p_path)), Some((r_res, r_path))) => {
