@@ -2,7 +2,7 @@ use crate::{
     app::DataPro,
     data::{DataCollectionType, IoaData, SessionSummary},
     examine_files::ioa::{
-        calculations::{single_pair_interval_ioa, single_pair_total_ratio_ioa},
+        calculations::{exact_interval_agreement, ratio_agreement},
         excel_output::save_excel_workbook,
         quick_file_name,
     },
@@ -177,27 +177,13 @@ impl IoaPage {
             let (freq, dura) = p.ksf.freq_and_dura_keys();
             for key in freq.chain(dura) {
                 // 10 Second Interval-by-Interval IOA
-                let r10 = single_pair_interval_ioa(
-                    max_time,
-                    10.0,
-                    *key,
-                    &p.timeline,
-                    &r.timeline,
-                    self.strict,
-                )
-                .unwrap_or(self.none_val);
+                let r10 = exact_interval_agreement(max_time, 10.0, *key, &p.timeline, &r.timeline)
+                    .unwrap_or(self.none_val);
                 ioa_data.ten_sec_interval[key] += r10;
 
                 // 60 Second Interval-by-Interval IOA
-                let r60 = single_pair_interval_ioa(
-                    max_time,
-                    60.0,
-                    *key,
-                    &p.timeline,
-                    &r.timeline,
-                    self.strict,
-                )
-                .unwrap_or(self.none_val);
+                let r60 = exact_interval_agreement(max_time, 60.0, *key, &p.timeline, &r.timeline)
+                    .unwrap_or(self.none_val);
                 ioa_data.sixty_sec_interval[key] += r60;
             }
         }
@@ -219,7 +205,7 @@ impl IoaPage {
                 let reli_count =
                     *r.frequency_data.get(key).context("missing reli duration")? as f32;
                 ioa_data.total_count[key] +=
-                    single_pair_total_ratio_ioa(primary_count, reli_count).unwrap_or(self.none_val);
+                    ratio_agreement(primary_count, reli_count).unwrap_or(self.none_val);
             }
         }
         Ok(())
@@ -240,7 +226,7 @@ impl IoaPage {
                     .1;
                 let reli_dur = r.duration_data.get(key).context("missing reli duration")?.1;
                 ioa_data.total_duration[key] +=
-                    single_pair_total_ratio_ioa(primary_dur, reli_dur).unwrap_or(self.none_val);
+                    ratio_agreement(primary_dur, reli_dur).unwrap_or(self.none_val);
 
                 // Total Count IOA (onset and offset of duration keys)
                 let primary_count = p
@@ -251,7 +237,7 @@ impl IoaPage {
                 let reli_count =
                     r.duration_data.get(key).context("missing reli duration")?.0 as f32;
                 ioa_data.total_count[key] +=
-                    single_pair_total_ratio_ioa(primary_count, reli_count).unwrap_or(self.none_val);
+                    ratio_agreement(primary_count, reli_count).unwrap_or(self.none_val);
             }
         }
         Ok(())

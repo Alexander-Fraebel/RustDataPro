@@ -1,8 +1,8 @@
 use crate::data::Timeline;
 use egui::Key;
 
-/// Used for Total Count and Total Duration IOA. Divides the smaller value by the larger value. If both values are zero returns None.
-pub fn single_pair_total_ratio_ioa(primary: f32, reli: f32) -> Option<f32> {
+/// Divides the smaller value by the larger value. If both values are zero returns None to be handled by caller.
+pub fn ratio_agreement(primary: f32, reli: f32) -> Option<f32> {
     if primary == 0.0 && reli == 0.0 {
         return None;
     }
@@ -17,42 +17,36 @@ pub fn extract_times(v: &Timeline, key: Key) -> Vec<f32> {
     v.iter().filter(|e| e.0 == key).map(|e| e.1).collect()
 }
 
-/// Caclulate the fraction of intervals in which both primary and reliability data have the same count. If no intervals exist returns None.
-/// If strict is true then any intervals in which neither data set records anything are ignored from the total.
-pub fn single_pair_interval_ioa(
+/// For each interval if both observers record the exact the same thing score 1, otherwise score 0.
+/// Returns the number of matching intervals divided by the total intervals, or None if there are no intervals.
+pub fn exact_interval_agreement(
     max_time: f32,
     interval: f32,
     key: Key,
     primary: &Timeline,
     reli: &Timeline,
-    strict: bool,
 ) -> Option<f32> {
     let mut time = interval;
 
-    let primary = extract_times(primary, key);
-    let mut p_iter = primary.into_iter().peekable();
-    let reli = extract_times(reli, key);
-    let mut r_iter = reli.into_iter().peekable();
+    let mut primary = extract_times(primary, key).into_iter().peekable();
+    let mut reli = extract_times(reli, key).into_iter().peekable();
 
-    let mut correct_intervals = 0.0;
+    let mut matching_intervals = 0.0;
     let mut total_intervals = 0.0;
     while time <= max_time {
         let mut pctr = 0.0;
-        while p_iter.next_if(|x| x <= &time).is_some() {
+        while primary.next_if(|x| x <= &time).is_some() {
             pctr += 1.0;
         }
         let mut rctr = 0.0;
-        while r_iter.next_if(|x| x <= &time).is_some() {
+        while reli.next_if(|x| x <= &time).is_some() {
             rctr += 1.0;
         }
-        if strict && pctr == 0.0 && rctr == 0.0 {
-            // In strict mode ignore intervals when primary and reli both scored nothing
-        } else {
-            if pctr == rctr {
-                correct_intervals += 1.0;
-            }
-            total_intervals += 1.0;
+
+        if pctr == rctr {
+            matching_intervals += 1.0;
         }
+        total_intervals += 1.0;
 
         time += interval;
     }
@@ -60,6 +54,176 @@ pub fn single_pair_interval_ioa(
     if total_intervals == 0.0 {
         None
     } else {
-        Some(correct_intervals / total_intervals)
+        Some(matching_intervals / total_intervals)
+    }
+}
+
+/// For each interval use the lower number recorded divided by the higher number recorded as the score (score 1 if both are zero).
+/// Returns the mean score, or None if there are no intervals.
+pub fn partial_interval_agreement(
+    max_time: f32,
+    interval: f32,
+    key: Key,
+    primary: &Timeline,
+    reli: &Timeline,
+) -> Option<f32> {
+    let mut time = interval;
+
+    let mut primary = extract_times(primary, key).into_iter().peekable();
+    let mut reli = extract_times(reli, key).into_iter().peekable();
+
+    let mut score = 0.0;
+    let mut max_score = 0.0;
+    while time <= max_time {
+        let mut pctr = 0.0;
+        while primary.next_if(|x| x <= &time).is_some() {
+            pctr += 1.0;
+        }
+        let mut rctr = 0.0;
+        while reli.next_if(|x| x <= &time).is_some() {
+            rctr += 1.0;
+        }
+
+        score += ratio_agreement(pctr, rctr).unwrap_or(1.0);
+        max_score += 1.0;
+
+        time += interval;
+    }
+
+    if max_score == 0.0 {
+        None
+    } else {
+        Some(score / max_score)
+    }
+}
+
+/// For each interval if both observers recorded at least one response (or both recorded zero) score 1, otherwise score 0.
+/// Returns the number of matching intervals divided by the total intervals, or None if there are no intervals.
+pub fn total_interval_agreement(
+    max_time: f32,
+    interval: f32,
+    key: Key,
+    primary: &Timeline,
+    reli: &Timeline,
+) -> Option<f32> {
+    let mut time = interval;
+
+    let mut primary = extract_times(primary, key).into_iter().peekable();
+    let mut reli = extract_times(reli, key).into_iter().peekable();
+
+    let mut matching_intervals = 0.0;
+    let mut total_intervals = 0.0;
+    while time <= max_time {
+        let mut pctr = 0.0;
+        while primary.next_if(|x| x <= &time).is_some() {
+            pctr += 1.0;
+        }
+        let mut rctr = 0.0;
+        while reli.next_if(|x| x <= &time).is_some() {
+            rctr += 1.0;
+        }
+
+        if pctr == 0.0 && rctr == 0.0 {
+            matching_intervals += 1.0;
+        } else if pctr > 0.0 && rctr > 0.0 {
+            matching_intervals += 1.0;
+        }
+        total_intervals += 1.0;
+
+        time += interval;
+    }
+
+    if total_intervals == 0.0 {
+        None
+    } else {
+        Some(matching_intervals / total_intervals)
+    }
+}
+
+/// As total_interval_agreement but ignore intervals where NIETHER observer recorded an event.
+/// Returns the number of matching intervals divided by the total intervals considered, or None if there are no intervals.
+pub fn occurence_interval_agreement(
+    max_time: f32,
+    interval: f32,
+    key: Key,
+    primary: &Timeline,
+    reli: &Timeline,
+) -> Option<f32> {
+    let mut time = interval;
+
+    let mut primary = extract_times(primary, key).into_iter().peekable();
+    let mut reli = extract_times(reli, key).into_iter().peekable();
+
+    let mut matching_intervals = 0.0;
+    let mut total_intervals = 0.0;
+    while time <= max_time {
+        let mut pctr = 0.0;
+        while primary.next_if(|x| x <= &time).is_some() {
+            pctr += 1.0;
+        }
+        let mut rctr = 0.0;
+        while reli.next_if(|x| x <= &time).is_some() {
+            rctr += 1.0;
+        }
+
+        time += interval;
+
+        if pctr == 0.0 && rctr == 0.0 {
+            continue;
+        } else if pctr > 0.0 && rctr > 0.0 {
+            matching_intervals += 1.0;
+        }
+
+        total_intervals += 1.0;
+    }
+
+    if total_intervals == 0.0 {
+        None
+    } else {
+        Some(matching_intervals / total_intervals)
+    }
+}
+
+/// As total_interval_agreement but ignore intervals where BOTH observers recorded at least one event.
+/// Returns the number of matching intervals divided by the total intervals considered, or None if there are no intervals.
+pub fn nonoccurence_interval_agreement(
+    max_time: f32,
+    interval: f32,
+    key: Key,
+    primary: &Timeline,
+    reli: &Timeline,
+) -> Option<f32> {
+    let mut time = interval;
+
+    let mut primary = extract_times(primary, key).into_iter().peekable();
+    let mut reli = extract_times(reli, key).into_iter().peekable();
+
+    let mut matching_intervals = 0.0;
+    let mut total_intervals = 0.0;
+    while time <= max_time {
+        let mut pctr = 0.0;
+        while primary.next_if(|x| x <= &time).is_some() {
+            pctr += 1.0;
+        }
+        let mut rctr = 0.0;
+        while reli.next_if(|x| x <= &time).is_some() {
+            rctr += 1.0;
+        }
+
+        time += interval;
+
+        if pctr == 0.0 && rctr == 0.0 {
+            matching_intervals += 1.0;
+        } else if pctr > 0.0 && rctr > 0.0 {
+            continue;
+        }
+
+        total_intervals += 1.0;
+    }
+
+    if total_intervals == 0.0 {
+        None
+    } else {
+        Some(matching_intervals / total_intervals)
     }
 }
