@@ -1,8 +1,6 @@
-use std::path::PathBuf;
-
 use crate::{
-    data::{IoaData, SessionSummary},
-    examine_files::ioa::quick_file_name,
+    data::{IoaData, Ksf},
+    examine_files::ioa::{ioa_page::IoaDataMap, quick_file_name},
 };
 use anyhow::Result;
 use egui::Key;
@@ -28,7 +26,8 @@ fn write_excel_line<'a>(
 pub fn save_excel_workbook(
     ioa_data: &IoaData,
     file_stem: &str,
-    simplified: &Vec<(&(SessionSummary, PathBuf), &(SessionSummary, PathBuf))>,
+    merged_ksf: &Ksf,
+    data: &IoaDataMap,
 ) -> Result<()> {
     let mut workbook = Workbook::new();
     let data_summary = workbook.add_worksheet();
@@ -38,36 +37,79 @@ pub fn save_excel_workbook(
 
     let num_format = Format::new().set_num_format("0%");
 
-    let map = simplified[0].0.0.ksf.create_map();
+    let map = merged_ksf.create_map();
     let mut col = 1;
-    for (k, _) in ioa_data.sixty_sec_interval.iter() {
+    let mut row = 1;
+    for (k, _) in ioa_data.interval.iter() {
         data_summary.write(0, col, map.get(k).unwrap_or(&String::from("UNKNOWN KEY")))?;
         col += 1;
     }
     write_excel_line(
         data_summary,
-        1,
-        "60 Second Interval",
-        ioa_data.sixty_sec_interval.iter(),
+        row,
+        "Exact Interval",
+        ioa_data
+            .interval
+            .iter()
+            .map(|interval| (interval.0, &interval.1.exact)),
         &num_format,
     )?;
+    row += 1;
     write_excel_line(
         data_summary,
-        2,
-        "10 Second Interval",
-        ioa_data.ten_sec_interval.iter(),
+        row,
+        "Partial Interval",
+        ioa_data
+            .interval
+            .iter()
+            .map(|interval| (interval.0, &interval.1.partial)),
         &num_format,
     )?;
+    row += 1;
     write_excel_line(
         data_summary,
-        3,
+        row,
+        "Total Interval",
+        ioa_data
+            .interval
+            .iter()
+            .map(|interval| (interval.0, &interval.1.total)),
+        &num_format,
+    )?;
+    row += 1;
+    write_excel_line(
+        data_summary,
+        row,
+        "Occurence Interval",
+        ioa_data
+            .interval
+            .iter()
+            .map(|interval| (interval.0, &interval.1.occurence)),
+        &num_format,
+    )?;
+    row += 1;
+    write_excel_line(
+        data_summary,
+        row,
+        "Nonoccurence Interval",
+        ioa_data
+            .interval
+            .iter()
+            .map(|interval| (interval.0, &interval.1.nonoccurence)),
+        &num_format,
+    )?;
+    row += 1;
+    write_excel_line(
+        data_summary,
+        row,
         "Total Count",
         ioa_data.total_count.iter(),
         &num_format,
     )?;
+    row += 1;
     write_excel_line(
         data_summary,
-        4,
+        row,
         "Total Duration",
         ioa_data.total_duration.iter(),
         &num_format,
@@ -75,14 +117,20 @@ pub fn save_excel_workbook(
 
     let data_sources = workbook.add_worksheet();
     data_sources.set_name("Sources")?;
-    data_sources.set_column_width(0, 16)?;
-    data_sources.set_column_width(2, 22)?;
-    data_sources.set_column_width(3, 22)?;
-    data_sources.write(0, 0, "Data Taken from")?;
-    let mut ctr = 0;
-    for (p, r) in simplified {
-        data_sources.write(ctr, 2, quick_file_name(&p.1))?;
-        data_sources.write(ctr, 3, quick_file_name(&r.1))?;
+    data_sources.set_column_width_pixels(1, 230)?;
+    data_sources.set_column_width_pixels(2, 230)?;
+    data_sources.write(0, 1, "Primary Files")?;
+    data_sources.write(0, 2, "Reliability Files")?;
+    let mut ctr = 1;
+    for (_, (p, r)) in data.iter() {
+        if let Some(p) = p {
+            if let Some(r) = r {
+                data_sources.write(ctr, 1, quick_file_name(&p.1))?;
+                data_sources.write(ctr, 2, quick_file_name(&r.1))?;
+            }
+        } else {
+            data_sources.write(ctr, 1, "Missing")?;
+        }
         ctr += 1;
     }
 

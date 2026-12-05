@@ -5,11 +5,29 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
+#[derive(Serialize, Deserialize, Clone, Default)]
+pub struct IntervalIoaData {
+    pub exact: f32,
+    pub partial: f32,
+    pub total: f32,
+    pub occurence: f32,
+    pub nonoccurence: f32,
+}
+
+impl IntervalIoaData {
+    pub fn normalize(&mut self, n: f32) {
+        self.exact /= n;
+        self.partial /= n;
+        self.total /= n;
+        self.occurence /= n;
+        self.nonoccurence /= n;
+    }
+}
+
 /// Summary of IOA data.
 #[derive(Serialize, Deserialize, Clone, Default)]
 pub struct IoaData {
-    pub ten_sec_interval: IndexMap<Key, f32>,
-    pub sixty_sec_interval: IndexMap<Key, f32>,
+    pub interval: IndexMap<Key, IntervalIoaData>,
     pub total_duration: IndexMap<Key, f32>,
     pub total_count: IndexMap<Key, f32>,
     #[serde(skip_serializing)]
@@ -18,20 +36,19 @@ pub struct IoaData {
 }
 
 impl IoaData {
+    /// Create a blank IoaData with fields for each Key in the Ksf
     pub fn from_ksf(ksf: &Ksf) -> Self {
         let mut ioa = IoaData::default();
         let (f, d) = ksf.freq_and_dura_keys();
         for k in f {
             // Total duration is meaningless for frequency keys but we need this for alignment when writing
             ioa.total_duration.insert(*k, f32::NAN);
-            ioa.ten_sec_interval.insert(*k, 0.0);
-            ioa.sixty_sec_interval.insert(*k, 0.0);
+            ioa.interval.insert(*k, IntervalIoaData::default());
             ioa.total_count.insert(*k, 0.0);
         }
         for k in d {
             ioa.total_duration.insert(*k, 0.0);
-            ioa.ten_sec_interval.insert(*k, 0.0);
-            ioa.sixty_sec_interval.insert(*k, 0.0);
+            ioa.interval.insert(*k, IntervalIoaData::default());
             ioa.total_count.insert(*k, 0.0);
         }
         ioa
@@ -40,11 +57,8 @@ impl IoaData {
     /// Normalize the values. Returns an error if called more than once.
     pub fn normalize(&mut self, n: f32) -> Result<()> {
         if !self.normalized {
-            for v in self.ten_sec_interval.values_mut() {
-                *v /= n;
-            }
-            for v in self.sixty_sec_interval.values_mut() {
-                *v /= n;
+            for v in self.interval.values_mut() {
+                v.normalize(n);
             }
             for v in self.total_duration.values_mut() {
                 *v /= n;

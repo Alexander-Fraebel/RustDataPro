@@ -256,7 +256,7 @@ impl SessionPage {
     /// Create the counters and timers defined by the KSF to use in session
     pub fn load_ksf(&mut self, data: &ClientAndSessionInfo) {
         if let Some(active_ksf) = data.ksfs.get(data.chosen_ksf_name()) {
-            let (freq, dura) = active_ksf.pairs();
+            let (freq, dura) = active_ksf.freq_and_dura();
 
             for (key, desc) in freq {
                 self.freq_keys.push((0, *key, desc.clone()));

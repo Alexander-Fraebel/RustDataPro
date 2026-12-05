@@ -7,6 +7,7 @@ use crate::{
 use anyhow::Result;
 use egui::{Key, RichText, TextStyle};
 use egui_file_dialog::FileDialog;
+use indexmap::IndexMap;
 use itertools::Itertools;
 use std::path::PathBuf;
 
@@ -153,16 +154,18 @@ impl KsfMaker {
     }
 
     fn into_ksf(&self) -> Result<Ksf> {
-        let mut freq = Vec::new();
+        let mut freq = IndexMap::new();
         for line in self.freq.split("\n") {
             if !line.trim().is_empty() {
-                freq.push(parse_line(line)?);
+                let (k, d) = parse_line(line)?;
+                freq.insert(k, d);
             }
         }
-        let mut dura = Vec::new();
+        let mut dura = IndexMap::new();
         for line in self.dura.split("\n") {
             if !line.trim().is_empty() {
-                dura.push(parse_line(line)?);
+                let (k, d) = parse_line(line)?;
+                dura.insert(k, d);
             }
         }
         Ok(Ksf { freq, dura })

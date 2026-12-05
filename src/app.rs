@@ -314,18 +314,6 @@ impl DataPro {
             .unwrap_or_else(|_| self.root_dir())
     }
 
-    pub fn save_new_ioa_data(&mut self) -> Result<()> {
-        let path = self.path_to_ioa_data_dir();
-        let ioa_page = &mut self.ioa_page;
-        if !ioa_page.ioa_finished {
-            ioa_page.calculate_ioa(&path)?;
-            ioa_page.ioa_finished = true;
-            Ok(())
-        } else {
-            Err(anyhow::anyhow!("IoaData already saved"))
-        }
-    }
-
     pub fn overwrite_client_data(&self) -> Result<()> {
         overwrite_file(Ok(self.path_to_client_data()), &self.data.client.to_json()?)
     }

@@ -53,18 +53,18 @@ pub const ALLOWED_KSF_KEYS: [Key; 36] = [
 #[derive(Serialize, Deserialize, Default, Debug, Clone, PartialEq, Eq)]
 pub struct Ksf {
     #[serde(rename(serialize = "frequency", deserialize = "frequency"))]
-    pub freq: Vec<(Key, String)>,
+    pub freq: IndexMap<Key, String>,
     #[serde(rename(serialize = "duration", deserialize = "duration"))]
-    pub dura: Vec<(Key, String)>,
+    pub dura: IndexMap<Key, String>,
 }
 
 impl Ksf {
     /// All frequency (Key, Description) pairs and all duration (Key, Description) pairs.
-    pub fn pairs(
+    pub fn freq_and_dura(
         &self,
     ) -> (
-        impl Iterator<Item = &(Key, String)>,
-        impl Iterator<Item = &(Key, String)>,
+        impl Iterator<Item = (&Key, &String)>,
+        impl Iterator<Item = (&Key, &String)>,
     ) {
         (self.freq.iter(), self.dura.iter())
     }
@@ -95,10 +95,13 @@ impl Ksf {
         self.dura.iter().map(|(k, _)| k)
     }
 
-    /// Create an IndexMap by cloning the contents of the Ksf. Assumes all keys are unique.
+    /// Create a single IndexMap by cloning the contents of the Ksf. Assumes all keys are unique.
     pub fn create_map(&self) -> IndexMap<Key, String> {
-        let (f, d) = self.pairs();
-        IndexMap::from_iter(f.chain(d).cloned())
+        let mut out = self.freq.clone();
+        for (key, desc) in self.dura.iter() {
+            out.insert(*key, desc.clone());
+        }
+        out
     }
 
     /// Are all keys unique across both frequency and duration?
@@ -143,30 +146,45 @@ impl Ksf {
         out
     }
 
+    // Merge a Ksf with another. This overwrites the descriptions of the current Ksf and adds any new keys.
+    pub fn merge(&mut self, other: &Self) {
+        for (key, desc) in &other.freq {
+            self.freq
+                .entry(*key)
+                .and_modify(|s| *s = desc.clone())
+                .or_insert(desc.clone());
+        }
+        for (key, desc) in &other.dura {
+            self.dura
+                .entry(*key)
+                .and_modify(|s| *s = desc.clone())
+                .or_insert(desc.clone());
+        }
+    }
+
     pub fn example() -> Ksf {
         serde_json::from_str(&super::expand_num_names(
             r#"{
-                "frequency": [
-                    ["A", "Aggression"],
-                    ["D", "Disruption"],
-                    ["S", "SIB"],
-                    ["I", "Instruction"],
-                    ["C", "Compliance"],
-                    ["M", "Mand"],
-                    ["L", "Elope"],
-                    ["V", "Neg Voc"],
-                    ["Z", "Inapp Voc"],
-                    ["F", "Ind FCR"],
-                    ["G", "Prompt FCR"],
-                    ["H", "Inacc FCR"]
-                ],
-                "duration": [
-                    ["K", "Toy Engage"],
-                    ["4", "Sr+"],
-                    ["6", "Sdelta"],
-                    ["J", "Stereotypy"],
-                    ["9", "Timer"]
-                ]
+                "frequency": {
+                    "A": "Aggression",
+                    "D": "Disruption",
+                    "S": "SIB",
+                    "I": "Instruction",
+                    "C": "Cooperation",
+                    "M": "Mand",
+                    "L": "Elope",
+                    "V": "Neg Voc",
+                    "Z": "Inapp Voc",
+                    "F": "Ind FCR",
+                    "G": "Prompt FCR",
+                    "H": "Inacc FCR"
+                },
+                "duration": {
+                    "K": "Toy Engage",
+                    "4": "Sr+",
+                    "5": "Sdelta",
+                    "J": "Stereotypy"
+                }
             }"#,
         ))
         .unwrap()
@@ -206,11 +224,11 @@ impl KsfsData {
         Ok(())
     }
 
-    crate::to_and_from_json!(self, "KsfsData");
-
     pub fn example() -> KsfsData {
         let mut data = KsfsData::default();
         data.insert(String::from("Example"), Ksf::example());
         data
     }
+
+    crate::to_and_from_json!(self, "KsfsData");
 }

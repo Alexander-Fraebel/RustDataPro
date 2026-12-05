@@ -1,8 +1,12 @@
 use crate::{
     app::DataPro,
-    data::{DataCollectionType, IoaData, SessionSummary},
+    data::{DataCollectionType, IoaData, Ksf, SessionSummary},
     examine_files::ioa::{
-        calculations::{exact_interval_agreement, ratio_agreement},
+        calculations::{
+            exact_interval_agreement, nonoccurence_interval_agreement,
+            occurence_interval_agreement, partial_interval_agreement, ratio_agreement,
+            total_interval_agreement,
+        },
         excel_output::save_excel_workbook,
         quick_file_name,
     },
@@ -70,62 +74,78 @@ impl IoaDataMap {
         Ok(())
     }
 
-    pub fn validated(
+    pub fn iter_summaries(
         &self,
-    ) -> Result<Vec<(&(SessionSummary, PathBuf), &(SessionSummary, PathBuf))>> {
-        if self.is_empty() {
-            return Err(anyhow::anyhow!("no files have been selected"));
-        }
-
-        let mut out = Vec::new();
-
-        for (n, (prim, reli)) in self.0.iter() {
-            let p = prim
-                .as_ref()
-                .context(format!("no primary data for S{n:>03}"))?;
-            let r = reli
-                .as_ref()
-                .context(format!("no reliability data for S{n:>03}"))?;
-
-            out.push((p, r));
-        }
-
-        let ksf = &out[0].0.0.ksf;
-        let client_id = &out[0].0.0.client_id;
-        for ((p, _), (r, _)) in out.iter() {
-            if &p.ksf != ksf {
-                return Err(anyhow::anyhow!(
-                    "the KSF for the primary file for S{:>03} does not match the KSF for the first file\nall files must have the same KSF",
-                    p.session_number
-                ));
-            }
-            if &r.ksf != ksf {
-                return Err(anyhow::anyhow!(
-                    "the KSF for the reliability file for S{:>03} does not match the KSF for the first file\nall files must have the same KSF",
-                    r.session_number
-                ));
-            }
-            if &p.client_id != client_id {
-                return Err(anyhow::anyhow!(
-                    "the Client ID for the primary file for S{:>03} does not match the Client ID for the first file\nall files must have the same Client ID",
-                    p.session_number
-                ));
-            }
-            if &r.client_id != client_id {
-                return Err(anyhow::anyhow!(
-                    "the Client ID for the reliability file for S{:>03} does not match the Client ID for the first file\nall files must have the same Client ID",
-                    r.session_number
-                ));
-            }
-        }
-
-        Ok(out)
+    ) -> impl Iterator<Item = (u32, Option<SessionSummary>, Option<SessionSummary>)> {
+        self.iter()
+            .map(|(n, (p, r))| (*n, p.clone().map(|x| x.0), r.clone().map(|x| x.0)))
     }
+
+    pub fn num_primary_files(&self) -> usize {
+        let mut ctr = 0;
+        for i in self.iter() {
+            if i.1.0.is_some() {
+                ctr += 1;
+            }
+        }
+        ctr
+    }
+
+    // pub fn validated(
+    //     &self,
+    // ) -> Result<Vec<(&(SessionSummary, PathBuf), &(SessionSummary, PathBuf))>> {
+    //     if self.is_empty() {
+    //         return Err(anyhow::anyhow!("no files have been selected"));
+    //     }
+
+    //     let mut out = Vec::new();
+
+    //     for (n, (prim, reli)) in self.0.iter() {
+    //         let p = prim
+    //             .as_ref()
+    //             .context(format!("no primary data for S{n:>03}"))?;
+    //         let r = reli
+    //             .as_ref()
+    //             .context(format!("no reliability data for S{n:>03}"))?;
+
+    //         out.push((p, r));
+    //     }
+
+    //     let ksf = &out[0].0.0.ksf;
+    //     let client_id = &out[0].0.0.client_id;
+    //     for ((p, _), (r, _)) in out.iter() {
+    //         if &p.ksf != ksf {
+    //             return Err(anyhow::anyhow!(
+    //                 "the KSF for the primary file for S{:>03} does not match the KSF for the first file\nall files must have the same KSF",
+    //                 p.session_number
+    //             ));
+    //         }
+    //         if &r.ksf != ksf {
+    //             return Err(anyhow::anyhow!(
+    //                 "the KSF for the reliability file for S{:>03} does not match the KSF for the first file\nall files must have the same KSF",
+    //                 r.session_number
+    //             ));
+    //         }
+    //         if &p.client_id != client_id {
+    //             return Err(anyhow::anyhow!(
+    //                 "the Client ID for the primary file for S{:>03} does not match the Client ID for the first file\nall files must have the same Client ID",
+    //                 p.session_number
+    //             ));
+    //         }
+    //         if &r.client_id != client_id {
+    //             return Err(anyhow::anyhow!(
+    //                 "the Client ID for the reliability file for S{:>03} does not match the Client ID for the first file\nall files must have the same Client ID",
+    //                 r.session_number
+    //             ));
+    //         }
+    //     }
+
+    //     Ok(out)
+    // }
 }
 
 pub struct IoaPage {
     pub ioa_finished: bool,
-    // pub strict: bool, // if true, ignore intervals with no data from either recorder when calculating reliability, defaults to true
     pub none_val: f32,
     pub select_file_dialog: FileDialog,
     pub select_path: PathBuf,
@@ -139,7 +159,6 @@ impl Default for IoaPage {
     fn default() -> Self {
         Self {
             ioa_finished: false,
-            // strict: true,
             none_val: f32::NAN,
             select_file_dialog: FileDialog::new(),
             select_path: PathBuf::default(),
@@ -163,28 +182,72 @@ impl IoaPage {
         self.save_file_dialog = FileDialog::new().initial_directory(save_new_path.clone());
     }
 
-    fn interval_ioa(
-        &self,
-        ioa_data: &mut IoaData,
-        simplified: &Vec<(&(SessionSummary, PathBuf), &(SessionSummary, PathBuf))>,
-    ) -> Result<()> {
-        for ((p, _), (r, _)) in simplified {
-            let max_time = if p.total_time >= r.total_time {
-                p.total_time
-            } else {
-                r.total_time
-            };
-            let (freq, dura) = p.ksf.freq_and_dura_keys();
-            for key in freq.chain(dura) {
-                // 10 Second Interval-by-Interval IOA
-                let r10 = exact_interval_agreement(max_time, 10.0, *key, &p.timeline, &r.timeline)
-                    .unwrap_or(self.none_val);
-                ioa_data.ten_sec_interval[key] += r10;
+    fn interval_ioa<T>(&self, ioa_data: &mut IoaData, simplified: T) -> Result<()>
+    where
+        T: Iterator<Item = (u32, Option<SessionSummary>, Option<SessionSummary>)>,
+    {
+        for (_, prim, reli) in simplified {
+            if let Some(p) = prim {
+                if let Some(r) = reli {
+                    let max_time = if p.total_time >= r.total_time {
+                        p.total_time
+                    } else {
+                        r.total_time
+                    };
+                    let (freq, dura) = p.ksf.freq_and_dura_keys();
+                    for key in freq.chain(dura) {
+                        // 10 Second Interval-by-Interval IOA
+                        let i10 = exact_interval_agreement(
+                            max_time,
+                            10.0,
+                            *key,
+                            &p.timeline,
+                            &r.timeline,
+                        )
+                        .unwrap_or(self.none_val);
+                        ioa_data.interval[key].exact += i10;
 
-                // 60 Second Interval-by-Interval IOA
-                let r60 = exact_interval_agreement(max_time, 60.0, *key, &p.timeline, &r.timeline)
-                    .unwrap_or(self.none_val);
-                ioa_data.sixty_sec_interval[key] += r60;
+                        let i10 = partial_interval_agreement(
+                            max_time,
+                            10.0,
+                            *key,
+                            &p.timeline,
+                            &r.timeline,
+                        )
+                        .unwrap_or(self.none_val);
+                        ioa_data.interval[key].partial += i10;
+
+                        let i10 = total_interval_agreement(
+                            max_time,
+                            10.0,
+                            *key,
+                            &p.timeline,
+                            &r.timeline,
+                        )
+                        .unwrap_or(self.none_val);
+                        ioa_data.interval[key].total += i10;
+
+                        let i10 = occurence_interval_agreement(
+                            max_time,
+                            10.0,
+                            *key,
+                            &p.timeline,
+                            &r.timeline,
+                        )
+                        .unwrap_or(self.none_val);
+                        ioa_data.interval[key].occurence += i10;
+
+                        let i10 = nonoccurence_interval_agreement(
+                            max_time,
+                            10.0,
+                            *key,
+                            &p.timeline,
+                            &r.timeline,
+                        )
+                        .unwrap_or(self.none_val);
+                        ioa_data.interval[key].nonoccurence += i10;
+                    }
+                }
             }
         }
         Ok(())
@@ -244,22 +307,27 @@ impl IoaPage {
     }
 
     pub fn calculate_ioa(&mut self, ioa_directory: &PathBuf) -> Result<()> {
-        let simplified = self.data.validated()?;
+        // Determine the KSF to use based on the history of KSFs presented.
+        let mut merged_ksf = Ksf::default();
+        for (_, entry, _) in self.data.iter_summaries() {
+            if let Some(summary) = entry {
+                merged_ksf.merge(&summary.ksf)
+            }
+        }
 
-        let ksf = &simplified[0].0.0.ksf;
-        let mut ioa_data = IoaData::from_ksf(ksf);
+        let mut ioa_data = IoaData::from_ksf(&merged_ksf);
 
-        self.interval_ioa(&mut ioa_data, &simplified)?;
-        self.frequency_ioa(&mut ioa_data, &simplified)?;
-        self.duration_ioa(&mut ioa_data, &simplified)?;
+        self.interval_ioa(&mut ioa_data, self.data.iter_summaries())?;
+        // self.frequency_ioa(&mut ioa_data, &simplified)?;
+        // self.duration_ioa(&mut ioa_data, &simplified)?;
+        ioa_data.normalize(self.data.num_primary_files() as f32)?;
 
-        ioa_data.normalize(simplified.len() as f32)?;
         let path = Path::new(ioa_directory)
             .join(format!("reliability_{}", time_stamp()))
             .to_string_lossy()
             .to_string();
 
-        save_excel_workbook(&ioa_data, &path, &simplified)?;
+        save_excel_workbook(&ioa_data, &path, &merged_ksf, &self.data)?;
 
         let mut writer = BufWriter::new(File::create(&format!("{}.txt", path))?);
         writer.write_all(ioa_data.to_json()?.as_bytes())?;
@@ -270,6 +338,18 @@ impl IoaPage {
 }
 
 impl DataPro {
+    pub fn save_new_ioa_data(&mut self) -> Result<()> {
+        let path = self.path_to_ioa_data_dir();
+        let ioa_page = &mut self.ioa_page;
+        if !ioa_page.ioa_finished {
+            ioa_page.calculate_ioa(&path)?;
+            ioa_page.ioa_finished = true;
+            Ok(())
+        } else {
+            Err(anyhow::anyhow!("IoaData already saved"))
+        }
+    }
+
     pub fn view_ioa(&mut self, ui: &mut Ui) {
         self.ioa_page.select_file_dialog.update(ui.ctx());
         if let Some(pathbuf) = self.ioa_page.select_file_dialog.take_picked() {
@@ -296,6 +376,8 @@ impl DataPro {
                     Err(e) => windows_error_dialog(e),
                 }
             }
+            // Detect any gaps in the data and insert them as (None, None)
+            // This is needed for aligning information later
             if !self.ioa_page.data.is_empty() {
                 let first = *self.ioa_page.data.first_key_value().unwrap().0;
                 let last = *self.ioa_page.data.last_key_value().unwrap().0;
@@ -326,11 +408,6 @@ impl DataPro {
                 }
             });
             ui.add_space(5.0);
-            if ui.large_button("Ignore All Errors").clicked() {
-                todo!("remove all pairs with at least one error")
-            }
-
-            ui.add_space(5.0);
 
             ui.group(|ui| {
                 egui::containers::ScrollArea::vertical()
@@ -358,7 +435,7 @@ impl DataPro {
                                             ui.monospace("");
                                         }
                                         (None, Some((_, path))) => {
-                                            ui.monospace("---Missing---");
+                                            ui.monospace(red_text("---No Primary File---"));
                                             ui.monospace("");
                                             ui.monospace(quick_file_name(&path));
                                             ui.monospace("");
@@ -366,7 +443,7 @@ impl DataPro {
                                         (Some((_, path)), None) => {
                                             ui.monospace(quick_file_name(&path));
                                             ui.monospace("");
-                                            ui.monospace("---Missing---");
+                                            ui.monospace("---No Reliability File---");
                                             ui.monospace("");
                                         }
                                         (Some((p_res, p_path)), Some((r_res, r_path))) => {

@@ -333,7 +333,7 @@ impl PrepareSession {
                 ui.horizontal(|ui| {
                     ui.add_space(5.0);
                     if let Some(ksf) = app.data.ksfs.get(app.data.chosen_ksf_name()) {
-                        let (freq, dura) = ksf.pairs();
+                        let (freq, dura) = ksf.freq_and_dura();
                         ui.vertical(|ui| {
                             ui.strong("Frequency Keys");
                             ui.add_space(2.0);
