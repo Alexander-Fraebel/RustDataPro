@@ -5,3 +5,4 @@ build_instructions.txt
 UserManual/DataProManual.aux
 UserManual/DataProManual.log
 UserManual/DataProManual.synctex.gz
+*.code-workspace
