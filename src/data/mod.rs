@@ -87,7 +87,8 @@ macro_rules! to_and_from_json {
         }
 
         pub fn from_json(json: &str) -> Result<Self> {
-            serde_json::from_str(&json).context(format!("unable to build {} from json", $context))
+            serde_json::from_str(&crate::data::expand_num_names(&json))
+                .context(format!("unable to build {} from json", $context))
         }
 
         pub fn to_json(&self) -> Result<String> {
