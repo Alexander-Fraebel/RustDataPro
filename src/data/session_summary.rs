@@ -548,7 +548,7 @@ impl SessionSummary {
             .expect("error saving simulated data");
 
         // Create reli data that is slightly different
-        if include_reli {
+        if include_reli && rng.random_bool(0.35) {
             session_data.data_collection_type = crate::data::DataCollectionType::Reliability;
 
             // Jitter the timing for the keypresses

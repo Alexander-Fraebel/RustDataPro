@@ -481,8 +481,7 @@ impl DataPro {
                                 .button(warning_text("simulate 10 sessions (with reli)", ui))
                                 .clicked()
                             {
-                                for i in
-                                    self.data.current_session..=(self.data.current_session + 10)
+                                for i in self.data.current_session..(self.data.current_session + 10)
                                 {
                                     crate::data::SessionSummary::simulate_session_results(
                                         self.path_assessment_condition_dir(),
@@ -498,8 +497,7 @@ impl DataPro {
                                 .button(warning_text("simulate 10 primary sessions", ui))
                                 .clicked()
                             {
-                                for i in
-                                    self.data.current_session..=(self.data.current_session + 10)
+                                for i in self.data.current_session..(self.data.current_session + 10)
                                 {
                                     crate::data::SessionSummary::simulate_session_results(
                                         self.path_assessment_condition_dir(),

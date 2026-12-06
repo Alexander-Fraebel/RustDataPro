@@ -134,32 +134,48 @@ pub fn save_excel_workbook(
 
     let summary = workbook.add_worksheet();
     summary.set_name("Summary")?;
-
-    summary.set_column_width_pixels(0, 250)?;
+    summary.set_column_width_pixels(0, 150)?;
 
     let mut row = 0;
-    summary.write(row, 0, "Range of Sessions")?;
+    summary.write(row, 0, "Range")?;
     summary.write(
         row,
         1,
         format!(
-            "{} - {}",
+            "{} to {}",
             data.first_key_value().unwrap().0,
             data.last_key_value().unwrap().0
         ),
     )?;
     row += 1;
-    summary.write(row, 0, "Primary Data Files")?;
+
+    summary.write(row, 0, "Primary")?;
     summary.write(row, 1, data.num_primary_files() as u32)?;
+    summary.write(row, 2, "Missing")?;
+    summary.write(row, 3, (data.len() - data.num_primary_files()) as u32)?;
+
     row += 1;
-    summary.write(row, 0, "Reli Data Files")?;
+    summary.write(row, 0, "Reli")?;
     summary.write(row, 1, data.num_reli_files() as u32)?;
+    summary.write(row, 2, "Missing")?;
+    summary.write(row, 3, (data.len() - data.num_reli_files()) as u32)?;
     row += 1;
-    summary.write(row, 0, "Sessions with Primary and Reli Data")?;
+
+    summary.write(row, 0, "Matching Primary/Reli")?;
     summary.write(row, 1, data.num_primary_reli_pairs() as u32)?;
     row += 1;
+
     summary.write(row, 0, "Percentage Reli")?;
-    summary.write(row, 1, Formula::new("=B4/B2"))?;
+    summary.write_with_format(
+        row,
+        1,
+        Formula::new(format!(
+            "={}/{}",
+            row_col_to_cell_absolute(3, 1),
+            row_col_to_cell_absolute(1, 1)
+        )),
+        &&Format::new().set_num_format("0.00%"),
+    )?;
     // row += 1;
 
     workbook.save(&format!("{}.xlsx", file_stem))?;
