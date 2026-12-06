@@ -81,67 +81,38 @@ impl IoaDataMap {
             .map(|(n, (p, r))| (*n, p.clone().map(|x| x.0), r.clone().map(|x| x.0)))
     }
 
+    /// How many primary files are included?
     pub fn num_primary_files(&self) -> usize {
         let mut ctr = 0;
-        for i in self.iter() {
-            if i.1.0.is_some() {
+        for (_, (p, _)) in self.iter() {
+            if p.is_some() {
                 ctr += 1;
             }
         }
         ctr
     }
 
-    // pub fn validated(
-    //     &self,
-    // ) -> Result<Vec<(&(SessionSummary, PathBuf), &(SessionSummary, PathBuf))>> {
-    //     if self.is_empty() {
-    //         return Err(anyhow::anyhow!("no files have been selected"));
-    //     }
+    /// How many reli files are included?
+    pub fn num_reli_files(&self) -> usize {
+        let mut ctr = 0;
+        for (_, (_, r)) in self.iter() {
+            if r.is_some() {
+                ctr += 1;
+            }
+        }
+        ctr
+    }
 
-    //     let mut out = Vec::new();
-
-    //     for (n, (prim, reli)) in self.0.iter() {
-    //         let p = prim
-    //             .as_ref()
-    //             .context(format!("no primary data for S{n:>03}"))?;
-    //         let r = reli
-    //             .as_ref()
-    //             .context(format!("no reliability data for S{n:>03}"))?;
-
-    //         out.push((p, r));
-    //     }
-
-    //     let ksf = &out[0].0.0.ksf;
-    //     let client_id = &out[0].0.0.client_id;
-    //     for ((p, _), (r, _)) in out.iter() {
-    //         if &p.ksf != ksf {
-    //             return Err(anyhow::anyhow!(
-    //                 "the KSF for the primary file for S{:>03} does not match the KSF for the first file\nall files must have the same KSF",
-    //                 p.session_number
-    //             ));
-    //         }
-    //         if &r.ksf != ksf {
-    //             return Err(anyhow::anyhow!(
-    //                 "the KSF for the reliability file for S{:>03} does not match the KSF for the first file\nall files must have the same KSF",
-    //                 r.session_number
-    //             ));
-    //         }
-    //         if &p.client_id != client_id {
-    //             return Err(anyhow::anyhow!(
-    //                 "the Client ID for the primary file for S{:>03} does not match the Client ID for the first file\nall files must have the same Client ID",
-    //                 p.session_number
-    //             ));
-    //         }
-    //         if &r.client_id != client_id {
-    //             return Err(anyhow::anyhow!(
-    //                 "the Client ID for the reliability file for S{:>03} does not match the Client ID for the first file\nall files must have the same Client ID",
-    //                 r.session_number
-    //             ));
-    //         }
-    //     }
-
-    //     Ok(out)
-    // }
+    /// How many primary files have a matched reli file?
+    pub fn num_primary_reli_pairs(&self) -> usize {
+        let mut ctr = 0;
+        for (_, (p, r)) in self.iter() {
+            if p.is_some() && r.is_some() {
+                ctr += 1;
+            }
+        }
+        ctr
+    }
 }
 
 pub struct IoaPage {
@@ -182,11 +153,8 @@ impl IoaPage {
         self.save_file_dialog = FileDialog::new().initial_directory(save_new_path.clone());
     }
 
-    fn interval_ioa<T>(&self, ioa_data: &mut IoaData, simplified: T) -> Result<()>
-    where
-        T: Iterator<Item = (u32, Option<SessionSummary>, Option<SessionSummary>)>,
-    {
-        for (_, prim, reli) in simplified {
+    fn interval_ioa(&self, ioa_data: &mut IoaData, data: &IoaDataMap) -> Result<()> {
+        for (_, prim, reli) in data.iter_summaries() {
             if let Some(p) = prim {
                 if let Some(r) = reli {
                     let max_time = if p.total_time >= r.total_time {
@@ -253,54 +221,55 @@ impl IoaPage {
         Ok(())
     }
 
-    fn frequency_ioa(
-        &self,
-        ioa_data: &mut IoaData,
-        simplified: &Vec<(&(SessionSummary, PathBuf), &(SessionSummary, PathBuf))>,
-    ) -> Result<()> {
-        for ((p, _), (r, _)) in simplified {
-            for (key, _desc) in p.ksf.freq.iter() {
-                // Total Count IOA
-                let primary_count =
-                    *p.frequency_data
-                        .get(key)
-                        .context("missing primary duration")? as f32; // conversion of u32 to f32 is valid so long as count is below about 16 million, so it is not checked
-                let reli_count =
-                    *r.frequency_data.get(key).context("missing reli duration")? as f32;
-                ioa_data.total_count[key] +=
-                    ratio_agreement(primary_count, reli_count).unwrap_or(self.none_val);
+    fn frequency_ioa(&self, ioa_data: &mut IoaData, data: &IoaDataMap) -> Result<()> {
+        for (_, p, r) in data.iter_summaries() {
+            if let Some(p) = p {
+                if let Some(r) = r {
+                    for (key, _desc) in p.ksf.freq.iter() {
+                        // Total Count IOA
+                        let primary_count = *p
+                            .frequency_data
+                            .get(key)
+                            .context("missing primary duration")?
+                            as f32; // conversion of u32 to f32 is valid so long as count is below about 16 million, so it is not checked
+                        let reli_count =
+                            *r.frequency_data.get(key).context("missing reli duration")? as f32;
+                        ioa_data.total_count[key] +=
+                            ratio_agreement(primary_count, reli_count).unwrap_or(self.none_val);
+                    }
+                }
             }
         }
         Ok(())
     }
 
-    fn duration_ioa(
-        &self,
-        ioa_data: &mut IoaData,
-        simplified: &Vec<(&(SessionSummary, PathBuf), &(SessionSummary, PathBuf))>,
-    ) -> Result<()> {
-        for ((p, _), (r, _)) in simplified {
-            for (key, _desc) in p.ksf.dura.iter() {
-                // Total Duration IOA
-                let primary_dur = p
-                    .duration_data
-                    .get(key)
-                    .context("missing primary duration")?
-                    .1;
-                let reli_dur = r.duration_data.get(key).context("missing reli duration")?.1;
-                ioa_data.total_duration[key] +=
-                    ratio_agreement(primary_dur, reli_dur).unwrap_or(self.none_val);
+    fn duration_ioa(&self, ioa_data: &mut IoaData, data: &IoaDataMap) -> Result<()> {
+        for (_, p, r) in data.iter_summaries() {
+            if let Some(p) = p {
+                if let Some(r) = r {
+                    for (key, _desc) in p.ksf.dura.iter() {
+                        // Total Duration IOA
+                        let primary_dur = p
+                            .duration_data
+                            .get(key)
+                            .context("missing primary duration")?
+                            .1;
+                        let reli_dur = r.duration_data.get(key).context("missing reli duration")?.1;
+                        ioa_data.total_duration[key] +=
+                            ratio_agreement(primary_dur, reli_dur).unwrap_or(self.none_val);
 
-                // Total Count IOA (onset and offset of duration keys)
-                let primary_count = p
-                    .duration_data
-                    .get(key)
-                    .context("missing primary duration")?
-                    .0 as f32;
-                let reli_count =
-                    r.duration_data.get(key).context("missing reli duration")?.0 as f32;
-                ioa_data.total_count[key] +=
-                    ratio_agreement(primary_count, reli_count).unwrap_or(self.none_val);
+                        // Total Count IOA (onset and offset of duration keys)
+                        let primary_count = p
+                            .duration_data
+                            .get(key)
+                            .context("missing primary duration")?
+                            .0 as f32;
+                        let reli_count =
+                            r.duration_data.get(key).context("missing reli duration")?.0 as f32;
+                        ioa_data.total_count[key] +=
+                            ratio_agreement(primary_count, reli_count).unwrap_or(self.none_val);
+                    }
+                }
             }
         }
         Ok(())
@@ -317,9 +286,9 @@ impl IoaPage {
 
         let mut ioa_data = IoaData::from_ksf(&merged_ksf);
 
-        self.interval_ioa(&mut ioa_data, self.data.iter_summaries())?;
-        // self.frequency_ioa(&mut ioa_data, &simplified)?;
-        // self.duration_ioa(&mut ioa_data, &simplified)?;
+        self.interval_ioa(&mut ioa_data, &self.data)?;
+        self.frequency_ioa(&mut ioa_data, &self.data)?;
+        self.duration_ioa(&mut ioa_data, &self.data)?;
         ioa_data.normalize(self.data.num_primary_files() as f32)?;
 
         let path = Path::new(ioa_directory)
