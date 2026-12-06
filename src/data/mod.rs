@@ -31,14 +31,19 @@ pub const KSF_REGEX: LazyCell<Regex> = LazyCell::new(|| {
 pub const TEMP_TIMELINE: LazyCell<Regex> =
     LazyCell::new(|| Regex::new(r#"([a-zA-Z0-9\.]+, *[a-zA-Z0-9\.]+\n)+"#).unwrap());
 
+const LEAF_PAIR_FIND: LazyCell<Regex> =
+    LazyCell::new(|| Regex::new(r#"\[\n\s+(.+),\n\s+(.+)\n\s+\]"#).unwrap());
+const LEAF_PAIR_REPLACE: &'static str = r#"[$1, $2]"#;
+
 const NUM_NAME_FIND: LazyCell<Regex> =
     LazyCell::new(|| Regex::new(r#""Num([0123456789])""#).unwrap());
 const NUM_NAME_REPLACE: &'static str = r#""$1""#;
 
 /// Renames Egui number key names to just the number (which is easier to read and more obvious to write) and makes the representation more compact.
-pub fn compact_num_names(text: &str) -> String {
-    NUM_NAME_FIND
-        .replace_all(&text, NUM_NAME_REPLACE)
+pub fn compact(text: &str) -> String {
+    let t = NUM_NAME_FIND.replace_all(&text, NUM_NAME_REPLACE);
+    LEAF_PAIR_FIND
+        .replace_all(&t, LEAF_PAIR_REPLACE)
         .to_string()
 }
 
@@ -86,8 +91,10 @@ macro_rules! to_and_from_json {
         }
 
         pub fn to_json(&self) -> Result<String> {
-            Ok(serde_json::to_string_pretty(&self)
-                .context(format!("unable to convert {} to json", $context))?)
+            Ok(crate::data::compact(
+                &serde_json::to_string_pretty(&self)
+                    .context(format!("unable to convert {} to json", $context))?,
+            ))
         }
     };
 }
