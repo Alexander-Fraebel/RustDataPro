@@ -5,13 +5,14 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
+/// The interval IOA for a single key.
 #[derive(Serialize, Deserialize, Clone, Default)]
 pub struct IntervalIoaData {
     pub exact: f32,
     pub partial: f32,
     pub total: f32,
-    pub occurence: f32,
-    pub nonoccurence: f32,
+    pub occurrence: f32,
+    pub nonoccurrence: f32,
 }
 
 impl IntervalIoaData {
@@ -19,8 +20,8 @@ impl IntervalIoaData {
         self.exact /= n;
         self.partial /= n;
         self.total /= n;
-        self.occurence /= n;
-        self.nonoccurence /= n;
+        self.occurrence /= n;
+        self.nonoccurrence /= n;
     }
 }
 

@@ -3,8 +3,8 @@ use crate::{
     data::{DataCollectionType, IoaData, Ksf, SessionSummary},
     examine_files::ioa::{
         calculations::{
-            exact_interval_agreement, nonoccurence_interval_agreement,
-            occurence_interval_agreement, partial_interval_agreement, ratio_agreement,
+            exact_interval_agreement, nonoccurrence_interval_agreement,
+            occurrence_interval_agreement, partial_interval_agreement, ratio_agreement,
             total_interval_agreement,
         },
         excel_output::save_excel_workbook,
@@ -195,7 +195,7 @@ impl IoaPage {
                         .unwrap_or(self.none_val);
                         ioa_data.interval[key].total += i10;
 
-                        let i10 = occurence_interval_agreement(
+                        let i10 = occurrence_interval_agreement(
                             max_time,
                             10.0,
                             *key,
@@ -203,9 +203,9 @@ impl IoaPage {
                             &r.timeline,
                         )
                         .unwrap_or(self.none_val);
-                        ioa_data.interval[key].occurence += i10;
+                        ioa_data.interval[key].occurrence += i10;
 
-                        let i10 = nonoccurence_interval_agreement(
+                        let i10 = nonoccurrence_interval_agreement(
                             max_time,
                             10.0,
                             *key,
@@ -213,7 +213,7 @@ impl IoaPage {
                             &r.timeline,
                         )
                         .unwrap_or(self.none_val);
-                        ioa_data.interval[key].nonoccurence += i10;
+                        ioa_data.interval[key].nonoccurrence += i10;
                     }
                 }
             }

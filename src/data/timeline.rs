@@ -24,6 +24,20 @@ where
 #[derive(Serialize, Deserialize, Clone, Default, Debug)]
 pub struct Timeline(#[serde(serialize_with = "serialize_timeline")] Vec<(Key, f32)>);
 
+impl Deref for Timeline {
+    type Target = Vec<(Key, f32)>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl DerefMut for Timeline {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
+
 impl Timeline {
     /// Build a Timeline from a string slice formatted so that each line is formatted as: KEY,TIME
     pub fn from_text(s: &str) -> Result<Timeline> {
@@ -110,7 +124,7 @@ impl Timeline {
     }
 
     /// Return (Total Time, Active Time, Pause Time) as implied by the Timeline.
-    pub fn calculate_times(&self) -> (f32, f32, f32) {
+    pub fn calculate_durations(&self) -> (f32, f32, f32) {
         let total_time = rounded_f32(self.total_time());
         let pause_time = rounded_f32(self.key_statistics(Key::Space).1);
         let active_time = rounded_f32(total_time - pause_time);
@@ -118,27 +132,15 @@ impl Timeline {
         (total_time, active_time, pause_time)
     }
 
+    pub fn single_key(&self, key: Key) -> impl Iterator<Item = f32> {
+        self.iter().filter(move |e| e.0 == key).map(|e| e.1)
+    }
+
     pub fn pretty_print(&self) -> String {
         self.iter()
             .map(|(k, t)| format!("{}, {}", k.symbol_or_name(), t))
             .join("\n")
     }
-}
 
-impl Deref for Timeline {
-    type Target = Vec<(Key, f32)>;
-
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-
-impl DerefMut for Timeline {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.0
-    }
-}
-
-impl Timeline {
     crate::to_and_from_json!(self, "Timeline");
 }

@@ -35,7 +35,7 @@ pub fn save_excel_workbook(
     let key_data = workbook.add_worksheet();
     key_data.set_name("Key Data")?;
     key_data.set_column_width_pixels(0, 150)?;
-    key_data.set_column_range_width_pixels(1, 36, 85)?;
+    key_data.set_column_range_width_pixels(1, 36, 90)?;
 
     let centered_bold = Format::new().set_align(FormatAlign::Center).set_bold();
 
@@ -46,7 +46,11 @@ pub fn save_excel_workbook(
         key_data.write_with_format(
             0,
             col,
-            map.get(k).unwrap_or(&String::from("UNKNOWN KEY")),
+            format!(
+                "{}: {}",
+                k.symbol_or_name(),
+                map.get(k).unwrap_or(&String::from("UNKNOWN"))
+            ),
             &centered_bold,
         )?;
         col += 1;
@@ -84,21 +88,21 @@ pub fn save_excel_workbook(
     write_excel_line(
         key_data,
         row,
-        "Occurence Interval",
+        "Occurrence Interval",
         ioa_data
             .interval
             .iter()
-            .map(|interval| (interval.0, &interval.1.occurence)),
+            .map(|interval| (interval.0, &interval.1.occurrence)),
     )?;
     row += 1;
     write_excel_line(
         key_data,
         row,
-        "Nonoccurence Interval",
+        "Nonoccurrence Interval",
         ioa_data
             .interval
             .iter()
-            .map(|interval| (interval.0, &interval.1.nonoccurence)),
+            .map(|interval| (interval.0, &interval.1.nonoccurrence)),
     )?;
     row += 1;
     write_excel_line(key_data, row, "Total Count", ioa_data.total_count.iter())?;
@@ -176,7 +180,9 @@ pub fn save_excel_workbook(
         )),
         &&Format::new().set_num_format("0.00%"),
     )?;
-    // row += 1;
+
+    let session_breakdown = workbook.add_worksheet();
+    session_breakdown.set_name("Session By Session")?;
 
     workbook.save(&format!("{}.xlsx", file_stem))?;
     Ok(())

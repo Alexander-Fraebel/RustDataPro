@@ -13,10 +13,6 @@ pub fn ratio_agreement(primary: f32, reli: f32) -> Option<f32> {
     }
 }
 
-pub fn extract_times(v: &Timeline, key: Key) -> Vec<f32> {
-    v.iter().filter(|e| e.0 == key).map(|e| e.1).collect()
-}
-
 /// For each interval if both observers record the exact the same thing score 1, otherwise score 0.
 /// Returns the number of matching intervals divided by the total intervals, or None if there are no intervals.
 pub fn exact_interval_agreement(
@@ -28,8 +24,8 @@ pub fn exact_interval_agreement(
 ) -> Option<f32> {
     let mut time = interval;
 
-    let mut primary = extract_times(primary, key).into_iter().peekable();
-    let mut reli = extract_times(reli, key).into_iter().peekable();
+    let mut primary = primary.single_key(key).peekable();
+    let mut reli = reli.single_key(key).peekable();
 
     let mut matching_intervals = 0.0;
     let mut total_intervals = 0.0;
@@ -69,8 +65,8 @@ pub fn partial_interval_agreement(
 ) -> Option<f32> {
     let mut time = interval;
 
-    let mut primary = extract_times(primary, key).into_iter().peekable();
-    let mut reli = extract_times(reli, key).into_iter().peekable();
+    let mut primary = primary.single_key(key).peekable();
+    let mut reli = reli.single_key(key).peekable();
 
     let mut score = 0.0;
     let mut max_score = 0.0;
@@ -108,8 +104,8 @@ pub fn total_interval_agreement(
 ) -> Option<f32> {
     let mut time = interval;
 
-    let mut primary = extract_times(primary, key).into_iter().peekable();
-    let mut reli = extract_times(reli, key).into_iter().peekable();
+    let mut primary = primary.single_key(key).peekable();
+    let mut reli = reli.single_key(key).peekable();
 
     let mut matching_intervals = 0.0;
     let mut total_intervals = 0.0;
@@ -142,7 +138,7 @@ pub fn total_interval_agreement(
 
 /// As total_interval_agreement but ignore intervals where NIETHER observer recorded an event.
 /// Returns the number of matching intervals divided by the total intervals considered, or None if there are no intervals.
-pub fn occurence_interval_agreement(
+pub fn occurrence_interval_agreement(
     max_time: f32,
     interval: f32,
     key: Key,
@@ -151,8 +147,8 @@ pub fn occurence_interval_agreement(
 ) -> Option<f32> {
     let mut time = interval;
 
-    let mut primary = extract_times(primary, key).into_iter().peekable();
-    let mut reli = extract_times(reli, key).into_iter().peekable();
+    let mut primary = primary.single_key(key).peekable();
+    let mut reli = reli.single_key(key).peekable();
 
     let mut matching_intervals = 0.0;
     let mut total_intervals = 0.0;
@@ -186,7 +182,7 @@ pub fn occurence_interval_agreement(
 
 /// As total_interval_agreement but ignore intervals where BOTH observers recorded at least one event.
 /// Returns the number of matching intervals divided by the total intervals considered, or None if there are no intervals.
-pub fn nonoccurence_interval_agreement(
+pub fn nonoccurrence_interval_agreement(
     max_time: f32,
     interval: f32,
     key: Key,
@@ -195,8 +191,8 @@ pub fn nonoccurence_interval_agreement(
 ) -> Option<f32> {
     let mut time = interval;
 
-    let mut primary = extract_times(primary, key).into_iter().peekable();
-    let mut reli = extract_times(reli, key).into_iter().peekable();
+    let mut primary = primary.single_key(key).peekable();
+    let mut reli = reli.single_key(key).peekable();
 
     let mut matching_intervals = 0.0;
     let mut total_intervals = 0.0;

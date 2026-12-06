@@ -125,7 +125,7 @@ impl SessionSummary {
         out.frequency_data = out.timeline.calculate_frequency_data(&out.ksf);
         out.duration_data = out.timeline.calculate_duration_data(&out.ksf);
 
-        (out.total_time, out.active_time, out.pause_time) = out.timeline.calculate_times();
+        (out.total_time, out.active_time, out.pause_time) = out.timeline.calculate_durations();
 
         Ok(out)
     }
