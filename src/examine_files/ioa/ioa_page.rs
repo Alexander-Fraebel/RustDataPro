@@ -1,6 +1,6 @@
 use crate::{
     app::DataPro,
-    data::{DataCollectionType, IoaData, Ksf, SessionSummary},
+    data::{IoaData, IoaDataMap, Ksf, SessionSummary},
     examine_files::ioa::{
         calculations::{
             exact_interval_agreement, nonoccurrence_interval_agreement,
@@ -19,101 +19,10 @@ use anyhow::{Context, Result};
 use egui::{Color32, RichText, Ui};
 use egui_file_dialog::FileDialog;
 use std::{
-    collections::BTreeMap,
     fs::File,
     io::{BufWriter, Write},
-    ops::{Deref, DerefMut},
     path::{Path, PathBuf},
 };
-
-#[derive(Default)]
-pub struct IoaDataMap(
-    BTreeMap<
-        u32,
-        (
-            Option<(SessionSummary, PathBuf)>,
-            Option<(SessionSummary, PathBuf)>,
-        ),
-    >,
-);
-
-impl Deref for IoaDataMap {
-    type Target = BTreeMap<
-        u32,
-        (
-            Option<(SessionSummary, PathBuf)>,
-            Option<(SessionSummary, PathBuf)>,
-        ),
-    >;
-
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-
-impl DerefMut for IoaDataMap {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.0
-    }
-}
-
-impl IoaDataMap {
-    fn insert(&mut self, results: SessionSummary, buf: PathBuf) -> Result<()> {
-        match results.data_collection_type {
-            DataCollectionType::Primary => {
-                self.entry(results.session_number)
-                    .and_modify(|e| e.0 = Some((results.clone(), buf.clone())))
-                    .or_insert((Some((results.clone(), buf.clone())), None));
-            }
-            DataCollectionType::Reliability => {
-                self.entry(results.session_number)
-                    .and_modify(|e| e.1 = Some((results.clone(), buf.clone())))
-                    .or_insert((None, Some((results.clone(), buf.clone()))));
-            }
-        }
-        Ok(())
-    }
-
-    pub fn iter_summaries(
-        &self,
-    ) -> impl Iterator<Item = (u32, Option<SessionSummary>, Option<SessionSummary>)> {
-        self.iter()
-            .map(|(n, (p, r))| (*n, p.clone().map(|x| x.0), r.clone().map(|x| x.0)))
-    }
-
-    /// How many primary files are included?
-    pub fn num_primary_files(&self) -> usize {
-        let mut ctr = 0;
-        for (_, (p, _)) in self.iter() {
-            if p.is_some() {
-                ctr += 1;
-            }
-        }
-        ctr
-    }
-
-    /// How many reli files are included?
-    pub fn num_reli_files(&self) -> usize {
-        let mut ctr = 0;
-        for (_, (_, r)) in self.iter() {
-            if r.is_some() {
-                ctr += 1;
-            }
-        }
-        ctr
-    }
-
-    /// How many primary files have a matched reli file?
-    pub fn num_primary_reli_pairs(&self) -> usize {
-        let mut ctr = 0;
-        for (_, (p, r)) in self.iter() {
-            if p.is_some() && r.is_some() {
-                ctr += 1;
-            }
-        }
-        ctr
-    }
-}
 
 pub struct IoaPage {
     pub ioa_finished: bool,
@@ -153,10 +62,10 @@ impl IoaPage {
         self.save_file_dialog = FileDialog::new().initial_directory(save_new_path.clone());
     }
 
-    fn interval_ioa(&self, ioa_data: &mut IoaData, data: &IoaDataMap) -> Result<()> {
-        for (_, prim, reli) in data.iter_summaries() {
-            if let Some(p) = prim
-                && let Some(r) = reli
+    fn interval_ioa(&mut self, sum_data: &mut IoaData) -> Result<()> {
+        for (_, (prim, reli, data)) in self.data.iter_mut() {
+            if let Some((p, _)) = prim
+                && let Some((r, _)) = reli
             {
                 let max_time = if p.total_time >= r.total_time {
                     p.total_time
@@ -169,17 +78,20 @@ impl IoaPage {
                     let i10 =
                         exact_interval_agreement(max_time, 10.0, *key, &p.timeline, &r.timeline)
                             .unwrap_or(self.none_val);
-                    ioa_data.interval[key].exact += i10;
+                    sum_data.interval[key].exact += i10;
+                    data.interval.entry(*key).or_default().exact = i10;
 
                     let i10 =
                         partial_interval_agreement(max_time, 10.0, *key, &p.timeline, &r.timeline)
                             .unwrap_or(self.none_val);
-                    ioa_data.interval[key].partial += i10;
+                    sum_data.interval[key].partial += i10;
+                    data.interval.entry(*key).or_default().partial = i10;
 
                     let i10 =
                         total_interval_agreement(max_time, 10.0, *key, &p.timeline, &r.timeline)
                             .unwrap_or(self.none_val);
-                    ioa_data.interval[key].total += i10;
+                    sum_data.interval[key].total += i10;
+                    data.interval.entry(*key).or_default().total = i10;
 
                     let i10 = occurrence_interval_agreement(
                         max_time,
@@ -189,7 +101,8 @@ impl IoaPage {
                         &r.timeline,
                     )
                     .unwrap_or(self.none_val);
-                    ioa_data.interval[key].occurrence += i10;
+                    sum_data.interval[key].occurrence += i10;
+                    data.interval.entry(*key).or_default().occurrence = i10;
 
                     let i10 = nonoccurrence_interval_agreement(
                         max_time,
@@ -199,17 +112,18 @@ impl IoaPage {
                         &r.timeline,
                     )
                     .unwrap_or(self.none_val);
-                    ioa_data.interval[key].nonoccurrence += i10;
+                    sum_data.interval[key].nonoccurrence += i10;
+                    data.interval.entry(*key).or_default().nonoccurrence = i10;
                 }
             }
         }
         Ok(())
     }
 
-    fn frequency_ioa(&self, ioa_data: &mut IoaData, data: &IoaDataMap) -> Result<()> {
-        for (_, prim, reli) in data.iter_summaries() {
-            if let Some(p) = prim
-                && let Some(r) = reli
+    fn frequency_ioa(&mut self, ioa_data: &mut IoaData) -> Result<()> {
+        for (_, (prim, reli, data)) in self.data.iter_mut() {
+            if let Some((p, _)) = prim
+                && let Some((r, _)) = reli
             {
                 for (key, _desc) in p.ksf.freq.iter() {
                     // Total Count IOA
@@ -221,16 +135,19 @@ impl IoaPage {
                         *r.frequency_data.get(key).context("missing reli duration")? as f32;
                     ioa_data.total_count[key] +=
                         ratio_agreement(primary_count, reli_count).unwrap_or(self.none_val);
+                    data.total_count.entry(*key).or_insert(
+                        ratio_agreement(primary_count, reli_count).unwrap_or(self.none_val),
+                    );
                 }
             }
         }
         Ok(())
     }
 
-    fn duration_ioa(&self, ioa_data: &mut IoaData, data: &IoaDataMap) -> Result<()> {
-        for (_, prim, reli) in data.iter_summaries() {
-            if let Some(p) = prim
-                && let Some(r) = reli
+    fn duration_ioa(&mut self, ioa_data: &mut IoaData) -> Result<()> {
+        for (_, (prim, reli, data)) in self.data.iter_mut() {
+            if let Some((p, _)) = prim
+                && let Some((r, _)) = reli
             {
                 for (key, _desc) in p.ksf.dura.iter() {
                     // Total Duration IOA
@@ -242,6 +159,9 @@ impl IoaPage {
                     let reli_dur = r.duration_data.get(key).context("missing reli duration")?.1;
                     ioa_data.total_duration[key] +=
                         ratio_agreement(primary_dur, reli_dur).unwrap_or(self.none_val);
+                    data.total_duration
+                        .entry(*key)
+                        .or_insert(ratio_agreement(primary_dur, reli_dur).unwrap_or(self.none_val));
 
                     // Total Count IOA (onset and offset of duration keys)
                     let primary_count = p
@@ -253,6 +173,9 @@ impl IoaPage {
                         r.duration_data.get(key).context("missing reli duration")?.0 as f32;
                     ioa_data.total_count[key] +=
                         ratio_agreement(primary_count, reli_count).unwrap_or(self.none_val);
+                    data.total_count.entry(*key).or_insert(
+                        ratio_agreement(primary_count, reli_count).unwrap_or(self.none_val),
+                    );
                 }
             }
         }
@@ -268,22 +191,22 @@ impl IoaPage {
             }
         }
 
-        let mut ioa_data = IoaData::from_ksf(&merged_ksf);
+        let mut sum_data = IoaData::from_ksf(&merged_ksf);
 
-        self.interval_ioa(&mut ioa_data, &self.data)?;
-        self.frequency_ioa(&mut ioa_data, &self.data)?;
-        self.duration_ioa(&mut ioa_data, &self.data)?;
-        ioa_data.divide(self.data.num_primary_files() as f32);
+        self.interval_ioa(&mut sum_data)?;
+        self.frequency_ioa(&mut sum_data)?;
+        self.duration_ioa(&mut sum_data)?;
+        sum_data.divide(self.data.num_primary_reli_pairs() as f32);
 
         let path = Path::new(ioa_directory)
             .join(format!("reliability_{}", time_stamp()))
             .to_string_lossy()
             .to_string();
 
-        save_excel_workbook(&ioa_data, &path, &merged_ksf, &self.data)?;
+        save_excel_workbook(&sum_data, &path, &merged_ksf, &self.data)?;
 
         let mut writer = BufWriter::new(File::create(&format!("{}.txt", path))?);
-        writer.write_all(ioa_data.to_json()?.as_bytes())?;
+        writer.write_all(sum_data.to_json()?.as_bytes())?;
         writer.flush()?;
 
         Ok(())
@@ -324,7 +247,7 @@ impl DataPro {
             for buf in bufs {
                 match SessionSummary::from_json_file(buf.as_path()) {
                     Ok(results) => {
-                        crate::quick_error!(self.ioa_page.data.insert(results, buf))
+                        crate::quick_error!(self.ioa_page.data.insert_summary(results, buf))
                     }
                     Err(e) => windows_error_dialog(e),
                 }
@@ -335,7 +258,10 @@ impl DataPro {
                 let first = *self.ioa_page.data.first_key_value().unwrap().0;
                 let last = *self.ioa_page.data.last_key_value().unwrap().0;
                 for i in first..last {
-                    self.ioa_page.data.entry(i).or_insert((None, None));
+                    self.ioa_page
+                        .data
+                        .entry(i)
+                        .or_insert((None, None, IoaData::default()));
                 }
             }
         }
@@ -379,16 +305,16 @@ impl DataPro {
                                 );
                                 ui.monospace("");
                                 ui.end_row();
-                                for (idx, (p, r)) in self.ioa_page.data.0.iter() {
+                                for (idx, (p, r, _)) in self.ioa_page.data.iter() {
                                     match (p, r) {
                                         (None, None) => {
                                             ui.monospace(red_text("---Missing---"));
                                             ui.monospace("");
-                                            ui.monospace(red_text("---Missing---"));
+                                            ui.monospace("---");
                                             ui.monospace("");
                                         }
                                         (None, Some((_, path))) => {
-                                            ui.monospace(red_text("---No Primary File---"));
+                                            ui.monospace(red_text("---Missing---"));
                                             ui.monospace("");
                                             ui.monospace(quick_file_name(&path));
                                             ui.monospace("");
@@ -396,7 +322,7 @@ impl DataPro {
                                         (Some((_, path)), None) => {
                                             ui.monospace(quick_file_name(&path));
                                             ui.monospace("");
-                                            ui.monospace("---No Reliability File---");
+                                            ui.monospace("---");
                                             ui.monospace("");
                                         }
                                         (Some((p_res, p_path)), Some((r_res, r_path))) => {

@@ -1,10 +1,13 @@
 use crate::{
-    data::{IoaData, Ksf},
-    examine_files::ioa::{ioa_page::IoaDataMap, quick_file_name},
+    data::{IoaData, IoaDataMap, Ksf},
+    examine_files::ioa::quick_file_name,
 };
 use anyhow::Result;
 use egui::Key;
 use rust_xlsxwriter::*;
+
+const KEY_NAME_WIDTH: u32 = 100;
+const IOA_DATA_NAME_WIDTH: u32 = 150;
 
 fn write_excel_line<'a>(
     worksheet: &'a mut Worksheet,
@@ -34,8 +37,8 @@ pub fn save_excel_workbook(
     let mut workbook = Workbook::new();
     let key_data = workbook.add_worksheet();
     key_data.set_name("Key Data")?;
-    key_data.set_column_width_pixels(0, 150)?;
-    key_data.set_column_range_width_pixels(1, 36, 90)?;
+    key_data.set_column_width_pixels(0, IOA_DATA_NAME_WIDTH)?;
+    key_data.set_column_range_width_pixels(1, 36, KEY_NAME_WIDTH)?;
 
     let centered_bold = Format::new().set_align(FormatAlign::Center).set_bold();
 
@@ -121,7 +124,7 @@ pub fn save_excel_workbook(
     data_sources.write_with_format(0, 1, "Primary Files", &centered_bold)?;
     data_sources.write_with_format(0, 2, "Reliability Files", &centered_bold)?;
     let mut row = 1;
-    for (_, (p, r)) in data.iter() {
+    for (_, (p, r, _)) in data.iter() {
         let p_name = p
             .as_ref()
             .map(|(_, path)| quick_file_name(&path).into_owned())
@@ -183,6 +186,91 @@ pub fn save_excel_workbook(
 
     let session_breakdown = workbook.add_worksheet();
     session_breakdown.set_name("Session By Session")?;
+    session_breakdown.set_column_width_pixels(0, IOA_DATA_NAME_WIDTH)?;
+    session_breakdown.set_column_range_width_pixels(1, 36, KEY_NAME_WIDTH)?;
+
+    let mut col = 1;
+    let mut row = 1;
+    for (k, _) in ioa_data.interval.iter() {
+        session_breakdown.write_with_format(
+            0,
+            col,
+            format!(
+                "{}: {}",
+                k.symbol_or_name(),
+                map.get(k).unwrap_or(&String::from("UNKNOWN"))
+            ),
+            &centered_bold,
+        )?;
+        col += 1;
+    }
+
+    for (_, session) in data.iter_ioa_data() {
+        write_excel_line(
+            session_breakdown,
+            row,
+            "Exact Interval",
+            session
+                .interval
+                .iter()
+                .map(|interval| (interval.0, &interval.1.exact)),
+        )?;
+        row += 1;
+        write_excel_line(
+            session_breakdown,
+            row,
+            "Partial Interval",
+            session
+                .interval
+                .iter()
+                .map(|interval| (interval.0, &interval.1.partial)),
+        )?;
+        row += 1;
+        write_excel_line(
+            session_breakdown,
+            row,
+            "Total Interval",
+            session
+                .interval
+                .iter()
+                .map(|interval| (interval.0, &interval.1.total)),
+        )?;
+        row += 1;
+        write_excel_line(
+            session_breakdown,
+            row,
+            "Occurrence Interval",
+            session
+                .interval
+                .iter()
+                .map(|interval| (interval.0, &interval.1.occurrence)),
+        )?;
+        row += 1;
+        write_excel_line(
+            session_breakdown,
+            row,
+            "Nonoccurrence Interval",
+            session
+                .interval
+                .iter()
+                .map(|interval| (interval.0, &interval.1.nonoccurrence)),
+        )?;
+        row += 1;
+        write_excel_line(
+            session_breakdown,
+            row,
+            "Total Count",
+            session.total_count.iter(),
+        )?;
+        row += 1;
+        write_excel_line(
+            session_breakdown,
+            row,
+            "Total Duration",
+            session.total_duration.iter(),
+        )?;
+        row += 1;
+    }
 
     workbook.save(&format!("{}.xlsx", file_stem))?;
     Ok(())
