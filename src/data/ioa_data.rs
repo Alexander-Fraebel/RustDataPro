@@ -16,7 +16,8 @@ pub struct IntervalIoaData {
 }
 
 impl IntervalIoaData {
-    pub fn normalize(&mut self, n: f32) {
+    /// Divide all values by a constant. Used for normalizing data.
+    pub fn divide(&mut self, n: f32) {
         self.exact /= n;
         self.partial /= n;
         self.total /= n;
@@ -31,9 +32,6 @@ pub struct IoaData {
     pub interval: IndexMap<Key, IntervalIoaData>,
     pub total_duration: IndexMap<Key, f32>,
     pub total_count: IndexMap<Key, f32>,
-    #[serde(skip_serializing)]
-    #[serde(skip_deserializing)]
-    pub normalized: bool,
 }
 
 impl IoaData {
@@ -55,24 +53,16 @@ impl IoaData {
         ioa
     }
 
-    /// Normalize the values. Returns an error if called more than once.
-    pub fn normalize(&mut self, n: f32) -> Result<()> {
-        if !self.normalized {
-            for v in self.interval.values_mut() {
-                v.normalize(n);
-            }
-            for v in self.total_duration.values_mut() {
-                *v /= n;
-            }
-            for v in self.total_count.values_mut() {
-                *v /= n;
-            }
-            self.normalized = true;
-            Ok(())
-        } else {
-            Err(anyhow::anyhow!(
-                "attempted to normalize IoaData after it was already normalized"
-            ))
+    /// Divide all values by a constant. Used for normalizing data.
+    pub fn divide(&mut self, n: f32) {
+        for v in self.interval.values_mut() {
+            v.divide(n);
+        }
+        for v in self.total_duration.values_mut() {
+            *v /= n;
+        }
+        for v in self.total_count.values_mut() {
+            *v /= n;
         }
     }
 
