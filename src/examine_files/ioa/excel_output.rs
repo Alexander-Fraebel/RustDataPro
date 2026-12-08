@@ -48,6 +48,7 @@ pub fn save_excel_workbook(
     let percent_format = Format::new()
         .set_align(FormatAlign::Center)
         .set_num_format("0.0%");
+    let centered = Format::new().set_align(FormatAlign::Center);
 
     let map = merged_ksf.create_map();
 
@@ -114,7 +115,7 @@ pub fn save_excel_workbook(
     write_excel_line(
         key_data,
         row,
-        "Total Count",
+        "Ratio of Counts",
         ioa_data
             .iter()
             .map(|interval| (interval.0, &interval.1.total_count)),
@@ -123,7 +124,7 @@ pub fn save_excel_workbook(
     write_excel_line(
         key_data,
         row,
-        "Total Duration",
+        "Ratio of Durations",
         ioa_data
             .iter()
             .map(|interval| (interval.0, &interval.1.total_duration)),
@@ -230,13 +231,13 @@ pub fn save_excel_workbook(
     definitions.write(
         row,
         col,
-        "ROC: Ratio of Counts. Smaller count of keypresses across the entire session divided by the larger.",
+        "ROC: Ratio of Counts. Smaller count of keypresses divided by the larger.",
     )?;
     row += 2;
     definitions.write(
         row,
         col,
-        "ROD: Ratio of Duration. Shorter duration across the entire session divided by the longer duration.",
+        "ROD: Ratio of Durations. Shorter duration divided by the longer duration.",
     )?;
 
     /////////////
@@ -248,7 +249,7 @@ pub fn save_excel_workbook(
 
     let mut row = 0;
     summary.write(row, 0, "Range")?;
-    summary.write(
+    summary.write_with_format(
         row,
         1,
         format!(
@@ -256,23 +257,34 @@ pub fn save_excel_workbook(
             data.first_key_value().unwrap().0,
             data.last_key_value().unwrap().0
         ),
+        &centered,
     )?;
     row += 1;
 
     summary.write(row, 0, "Primary")?;
-    summary.write(row, 1, data.num_primary_files() as u32)?;
-    summary.write(row, 2, "Num Missing")?;
-    summary.write(row, 3, (data.len() - data.num_primary_files()) as u32)?;
+    summary.write_with_format(row, 1, data.num_primary_files() as u32, &centered)?;
+    summary.write(row, 2, "Missing")?;
+    summary.write_with_format(
+        row,
+        3,
+        (data.len() - data.num_primary_files()) as u32,
+        &centered,
+    )?;
 
     row += 1;
     summary.write(row, 0, "Reli")?;
-    summary.write(row, 1, data.num_reli_files() as u32)?;
-    summary.write(row, 2, "Num Missing")?;
-    summary.write(row, 3, (data.len() - data.num_reli_files()) as u32)?;
+    summary.write_with_format(row, 1, data.num_reli_files() as u32, &centered)?;
+    summary.write(row, 2, "Missing")?;
+    summary.write_with_format(
+        row,
+        3,
+        (data.len() - data.num_reli_files()) as u32,
+        &centered,
+    )?;
     row += 1;
 
     summary.write(row, 0, "Matching Primary/Reli")?;
-    summary.write(row, 1, data.num_primary_reli_pairs() as u32)?;
+    summary.write_with_format(row, 1, data.num_primary_reli_pairs() as u32, &centered)?;
     row += 1;
 
     summary.write(row, 0, "Percentage Reli")?;
