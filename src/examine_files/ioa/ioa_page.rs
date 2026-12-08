@@ -78,20 +78,20 @@ impl IoaPage {
                     let i10 =
                         exact_interval_agreement(max_time, 10.0, *key, &p.timeline, &r.timeline)
                             .unwrap_or(self.none_val);
-                    sum_data.interval[key].exact += i10;
-                    data.interval.entry(*key).or_default().exact = i10;
+                    sum_data[key].exact += i10;
+                    data.entry(*key).or_default().exact = i10;
 
                     let i10 =
                         partial_interval_agreement(max_time, 10.0, *key, &p.timeline, &r.timeline)
                             .unwrap_or(self.none_val);
-                    sum_data.interval[key].partial += i10;
-                    data.interval.entry(*key).or_default().partial = i10;
+                    sum_data[key].partial += i10;
+                    data.entry(*key).or_default().partial = i10;
 
                     let i10 =
                         total_interval_agreement(max_time, 10.0, *key, &p.timeline, &r.timeline)
                             .unwrap_or(self.none_val);
-                    sum_data.interval[key].total += i10;
-                    data.interval.entry(*key).or_default().total = i10;
+                    sum_data[key].total += i10;
+                    data.entry(*key).or_default().total = i10;
 
                     let i10 = occurrence_interval_agreement(
                         max_time,
@@ -101,8 +101,8 @@ impl IoaPage {
                         &r.timeline,
                     )
                     .unwrap_or(self.none_val);
-                    sum_data.interval[key].occurrence += i10;
-                    data.interval.entry(*key).or_default().occurrence = i10;
+                    sum_data[key].occurrence += i10;
+                    data.entry(*key).or_default().occurrence = i10;
 
                     let i10 = nonoccurrence_interval_agreement(
                         max_time,
@@ -112,8 +112,8 @@ impl IoaPage {
                         &r.timeline,
                     )
                     .unwrap_or(self.none_val);
-                    sum_data.interval[key].nonoccurrence += i10;
-                    data.interval.entry(*key).or_default().nonoccurrence = i10;
+                    sum_data[key].nonoccurrence += i10;
+                    data.entry(*key).or_default().nonoccurrence = i10;
                 }
             }
         }
@@ -133,11 +133,9 @@ impl IoaPage {
                             .context("missing primary duration")? as f32; // conversion of u32 to f32 is valid so long as count is below about 16 million, so it is not checked
                     let reli_count =
                         *r.frequency_data.get(key).context("missing reli duration")? as f32;
-                    ioa_data.total_count[key] +=
-                        ratio_agreement(primary_count, reli_count).unwrap_or(self.none_val);
-                    data.total_count.entry(*key).or_insert(
-                        ratio_agreement(primary_count, reli_count).unwrap_or(self.none_val),
-                    );
+                    let ratio = ratio_agreement(primary_count, reli_count).unwrap_or(self.none_val);
+                    ioa_data[key].total_count += ratio;
+                    data[key].total_count = ratio;
                 }
             }
         }
@@ -157,11 +155,9 @@ impl IoaPage {
                         .context("missing primary duration")?
                         .1;
                     let reli_dur = r.duration_data.get(key).context("missing reli duration")?.1;
-                    ioa_data.total_duration[key] +=
-                        ratio_agreement(primary_dur, reli_dur).unwrap_or(self.none_val);
-                    data.total_duration
-                        .entry(*key)
-                        .or_insert(ratio_agreement(primary_dur, reli_dur).unwrap_or(self.none_val));
+                    let ratio = ratio_agreement(primary_dur, reli_dur).unwrap_or(self.none_val);
+                    ioa_data[key].total_duration += ratio;
+                    data[key].total_duration = ratio;
 
                     // Total Count IOA (onset and offset of duration keys)
                     let primary_count = p
@@ -171,11 +167,9 @@ impl IoaPage {
                         .0 as f32;
                     let reli_count =
                         r.duration_data.get(key).context("missing reli duration")?.0 as f32;
-                    ioa_data.total_count[key] +=
-                        ratio_agreement(primary_count, reli_count).unwrap_or(self.none_val);
-                    data.total_count.entry(*key).or_insert(
-                        ratio_agreement(primary_count, reli_count).unwrap_or(self.none_val),
-                    );
+                    let ratio = ratio_agreement(primary_count, reli_count).unwrap_or(self.none_val);
+                    ioa_data[key].total_count += ratio;
+                    data[key].total_count = ratio;
                 }
             }
         }

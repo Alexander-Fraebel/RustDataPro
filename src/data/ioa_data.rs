@@ -9,17 +9,19 @@ use std::{
     path::{Path, PathBuf},
 };
 
-/// The interval IOA for a single key.
+/// Values for each kind of IOA
 #[derive(Serialize, Deserialize, Clone, Default)]
-pub struct IntervalIoaData {
+pub struct IoaValues {
     pub exact: f32,
     pub partial: f32,
     pub total: f32,
     pub occurrence: f32,
     pub nonoccurrence: f32,
+    pub total_duration: f32,
+    pub total_count: f32,
 }
 
-impl IntervalIoaData {
+impl IoaValues {
     /// Divide all values by a constant. Used for normalizing data.
     pub fn divide(&mut self, n: f32) {
         self.exact /= n;
@@ -27,15 +29,27 @@ impl IntervalIoaData {
         self.total /= n;
         self.occurrence /= n;
         self.nonoccurrence /= n;
+        self.total_duration /= n;
+        self.total_count /= n;
     }
 }
 
 /// Summary of IOA data.
 #[derive(Serialize, Deserialize, Clone, Default)]
-pub struct IoaData {
-    pub interval: IndexMap<Key, IntervalIoaData>,
-    pub total_duration: IndexMap<Key, f32>,
-    pub total_count: IndexMap<Key, f32>,
+pub struct IoaData(IndexMap<Key, IoaValues>);
+
+impl Deref for IoaData {
+    type Target = IndexMap<Key, IoaValues>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl DerefMut for IoaData {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
 }
 
 impl IoaData {
@@ -45,28 +59,19 @@ impl IoaData {
         let (f, d) = ksf.freq_and_dura_keys();
         for k in f {
             // Total duration is meaningless for frequency keys but we need this for alignment when writing
-            ioa.total_duration.insert(*k, f32::NAN);
-            ioa.interval.insert(*k, IntervalIoaData::default());
-            ioa.total_count.insert(*k, 0.0);
+            ioa.insert(*k, IoaValues::default());
+            ioa.entry(*k).and_modify(|e| e.total_duration = f32::NAN);
         }
         for k in d {
-            ioa.total_duration.insert(*k, 0.0);
-            ioa.interval.insert(*k, IntervalIoaData::default());
-            ioa.total_count.insert(*k, 0.0);
+            ioa.insert(*k, IoaValues::default());
         }
         ioa
     }
 
     /// Divide all values by a constant. Used for normalizing data.
     pub fn divide(&mut self, n: f32) {
-        for v in self.interval.values_mut() {
+        for v in self.values_mut() {
             v.divide(n);
-        }
-        for v in self.total_duration.values_mut() {
-            *v /= n;
-        }
-        for v in self.total_count.values_mut() {
-            *v /= n;
         }
     }
 
