@@ -451,7 +451,8 @@ impl SessionSummary {
         // Fixed seed for consitency across trials
         let mut seeded_rng: StdRng = StdRng::seed_from_u64(seed);
         // System seeded so all trials are different
-        let mut rng: StdRng = make_rng();
+        let mut rng1: StdRng = make_rng();
+        let mut rng2: StdRng = make_rng();
 
         let mut frequency: IndexMap<Key, u32> = IndexMap::new();
         let mut fkeys = Vec::new();
@@ -473,7 +474,7 @@ impl SessionSummary {
         }
 
         // Reciprocal of the average time between keypresses
-        let lambda: f32 = 1.0 / ((rng.random::<f32>() + 1.0) * 3.0);
+        let lambda: f32 = 1.0 / ((rng1.random::<f32>() + 1.0) * 3.0);
         let mut key_press_rng: StdRng = make_rng();
         let mut next_press = rand_distr::Exp::new(lambda)
             .unwrap()
@@ -484,21 +485,19 @@ impl SessionSummary {
         let max_session_time = 1000.0;
         timeline.push((Key::Tab, rounded_f32(session_time)));
         for _ in 0..270 {
-            let gap = next_press
-                .next()
-                .expect("error producing next value for Exp distribution");
+            let gap = next_press.next().unwrap();
             if session_time + gap > max_session_time {
                 break;
             }
             session_time = session_time + gap;
 
             let t = rounded_f32(session_time);
-            if rng.random_bool(0.7) {
-                let k = f_rates.choose_weighted(&mut rng, |item| item.1).unwrap().0;
+            if rng1.random_bool(0.7) {
+                let k = f_rates.choose_weighted(&mut rng1, |item| item.1).unwrap().0;
                 *frequency.get_mut(&k).unwrap() += 1;
                 timeline.push((k, t));
             } else {
-                let k = d_rates.choose_weighted(&mut rng, |item| item.1).unwrap().0;
+                let k = d_rates.choose_weighted(&mut rng1, |item| item.1).unwrap().0;
                 timeline.push((k, t));
                 if let Some(last_time) = d_keys_used.remove(&k) {
                     duration.get_mut(&k).unwrap().0 += 1;
@@ -549,18 +548,17 @@ impl SessionSummary {
 
         // Create reli data that is slightly different
         // Arbitrary 35% reli is created to simulate inconsistency
-        if include_reli && rng.random_bool(0.35) {
+        if include_reli && rng1.random_bool(0.35) {
             session_data.data_collection_type = crate::data::DataCollectionType::Reliability;
 
-            // Jitter the timing for the keypresses
-            let mut error_val = rand_distr::Normal::new(0.0, 0.5)
+            let mut error_val = rand_distr::Normal::new(0.0, 1.0)
                 .unwrap()
-                .sample_iter(&mut rng);
+                .sample_iter(&mut rng1);
+
+            // Jitter the timing for the keypresses
             let max_time = timeline.total_time();
             for (_k, t) in timeline.iter_mut().skip(1) {
-                *t += error_val
-                    .next()
-                    .expect("error producing next value for Normal distribution");
+                *t += error_val.next().unwrap();
                 if *t < 0.0 {
                     *t = 0.0;
                 }
@@ -569,29 +567,22 @@ impl SessionSummary {
                 }
             }
 
-            // Introduce totally random omissions
-            for _ in 0..20 {
-                if rng.random_bool(0.1) {
-                    let r = 0..timeline.len();
-                    timeline.remove(rng.random_range(r));
-                }
-            }
-
-            // Introduce ten second burst omissions
-            let mut lo = 10.0;
+            // Introduce burst omissions that cover several seconds
+            let mut lo = 7.0;
             loop {
-                let hi = lo + 10.0;
+                let step = 7.0 + (error_val.next().unwrap() * 2.0);
+                let hi = lo + step;
                 if hi >= timeline.total_time() {
                     break;
                 }
-                if rng.random_bool(0.07) {
+                if rng2.random_bool(0.1) {
                     timeline = timeline
                         .iter()
                         .cloned()
                         .filter(|t| t.1 < lo || t.1 > hi)
                         .collect();
                 }
-                lo += 10.0;
+                lo += step;
             }
 
             // Recalculate the summary data from the new timeline
