@@ -521,7 +521,7 @@ impl SessionSummary {
         timeline.push((Key::Escape, rounded_f32(session_time)));
 
         let prim = SessionSummary {
-            session_start_time: format!("{}", date_time_string(&Local::now())),
+            session_start_time: date_time_string(&Local::now()),
             total_time: rounded_f32(session_time),
             pause_time: 0.0,
             active_time: rounded_f32(session_time),
@@ -548,6 +548,7 @@ impl SessionSummary {
             .expect("error saving simulated data");
 
         // Create reli data that is slightly different
+        // Arbitrary 35% reli is created to simulate inconsistency
         if include_reli && rng.random_bool(0.35) {
             session_data.data_collection_type = crate::data::DataCollectionType::Reliability;
 
@@ -555,21 +556,45 @@ impl SessionSummary {
             let mut error_val = rand_distr::Normal::new(0.0, 0.5)
                 .unwrap()
                 .sample_iter(&mut rng);
-            for (_k, t) in timeline.iter_mut() {
+            let max_time = timeline.total_time();
+            for (_k, t) in timeline.iter_mut().skip(1) {
                 *t += error_val
                     .next()
                     .expect("error producing next value for Normal distribution");
+                if *t < 0.0 {
+                    *t = 0.0;
+                }
+                if *t > max_time {
+                    *t = max_time;
+                }
             }
 
-            for _ in 0..40 {
-                // Introduce omissions
-                if rng.random_bool(0.2) {
+            // Introduce totally random omissions
+            for _ in 0..20 {
+                if rng.random_bool(0.1) {
                     let r = 0..timeline.len();
                     timeline.remove(rng.random_range(r));
                 }
             }
 
-            // Recalculate the summary data from the timeline
+            // Introduce ten second burst omissions
+            let mut lo = 10.0;
+            loop {
+                let hi = lo + 10.0;
+                if hi >= timeline.total_time() {
+                    break;
+                }
+                if rng.random_bool(0.07) {
+                    timeline = timeline
+                        .iter()
+                        .cloned()
+                        .filter(|t| t.1 < lo || t.1 > hi)
+                        .collect();
+                }
+                lo += 10.0;
+            }
+
+            // Recalculate the summary data from the new timeline
             frequency.iter_mut().for_each(|x| *x.1 = 0);
             duration.iter_mut().for_each(|x| *x.1 = (0, 0.0));
             d_keys_used.clear();
@@ -591,7 +616,7 @@ impl SessionSummary {
             }
 
             let reli = SessionSummary {
-                session_start_time: format!(" {}", date_time_string(&Local::now())),
+                session_start_time: date_time_string(&Local::now()),
                 total_time: session_time,
                 pause_time: 0.0,
                 active_time: session_time,

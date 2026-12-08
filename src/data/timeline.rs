@@ -144,3 +144,9 @@ impl Timeline {
 
     crate::to_and_from_json!(self, "Timeline");
 }
+
+impl FromIterator<(Key, f32)> for Timeline {
+    fn from_iter<I: IntoIterator<Item = (Key, f32)>>(iter: I) -> Self {
+        Timeline(iter.into_iter().collect())
+    }
+}

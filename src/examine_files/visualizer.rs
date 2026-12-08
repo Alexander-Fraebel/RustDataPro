@@ -71,7 +71,8 @@ impl DataPro {
                                 },
                                 Err(e) => windows_error_dialog(e),
                             };
-                            
+                        } else {
+                            windows_error_dialog(anyhow::anyhow!("no file selected"));
                         }
                     };
                 });
@@ -126,8 +127,12 @@ impl DataPro {
                                 });
                         });
 
+                        ui.collapsing("Notes", |ui| {
+                            ui.monospace(&summary.notes);
+                        }); 
+
                         ui.collapsing("Session", |ui| {
-                            egui::Grid::new("staff_grid")
+                            egui::Grid::new("session_grid")
                                 .min_col_width(WIDE_COL_WIDTH)
                                 .min_row_height(ROW_HEIGHT)
                                 .striped(true)
@@ -174,7 +179,7 @@ impl DataPro {
                                 });
                         });                       
 
-                        ui.collapsing("Data", |ui| {
+                        ui.collapsing("Data Summary", |ui| {
                             ui.heading("Frequency");
                             egui::Grid::new("freq_grid")
                                 .min_col_width(NARROW_COL_WIDTH)
@@ -212,10 +217,6 @@ impl DataPro {
 
                         ui.collapsing("KSF", |ui| {
                             ui.monospace(&summary.ksf.pretty_print());
-                        }); 
-
-                        ui.collapsing("Notes", |ui| {
-                            ui.monospace(&summary.notes);
                         }); 
 
                         ui.collapsing("Timeline", |ui| {

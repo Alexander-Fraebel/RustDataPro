@@ -47,7 +47,7 @@ pub fn save_excel_workbook(
     let centered_bold = Format::new().set_align(FormatAlign::Center).set_bold();
     let percent_format = Format::new()
         .set_align(FormatAlign::Center)
-        .set_num_format("0.00%");
+        .set_num_format("0.0%");
 
     let map = merged_ksf.create_map();
 
@@ -156,19 +156,19 @@ pub fn save_excel_workbook(
             &centered_bold,
         )?;
         row += 1;
-        session_breakdown.write(row, col, "Exact Interval")?;
+        session_breakdown.write_with_format(row, col, "EIA", &centered_bold)?;
         col += 1;
-        session_breakdown.write(row, col, "Partial Interval")?;
+        session_breakdown.write_with_format(row, col, "PIA", &centered_bold)?;
         col += 1;
-        session_breakdown.write(row, col, "Total Interval")?;
+        session_breakdown.write_with_format(row, col, "TIA", &centered_bold)?;
         col += 1;
-        session_breakdown.write(row, col, "Occurence")?;
+        session_breakdown.write_with_format(row, col, "OIA", &centered_bold)?;
         col += 1;
-        session_breakdown.write(row, col, "Nonoccurrence")?;
+        session_breakdown.write_with_format(row, col, "NIA", &centered_bold)?;
         col += 1;
-        session_breakdown.write(row, col, "Ratio of Count")?;
+        session_breakdown.write_with_format(row, col, "ROC", &centered_bold)?;
         col += 1;
-        session_breakdown.write(row, col, "Ratio of Duration")?;
+        session_breakdown.write_with_format(row, col, "ROD", &centered_bold)?;
         col += 1;
         col += 1;
     }
@@ -198,6 +198,46 @@ pub fn save_excel_workbook(
         }
         row += 1;
     }
+
+    /////////////////
+    // DEFINITIONS //
+    /////////////////
+
+    let definitions = workbook.add_worksheet();
+    definitions.set_name("Definitions")?;
+
+    let mut row = 0;
+    let mut col = 0;
+
+    definitions.write(
+        row,
+        col,
+        "For interval agreement calculation intervals of 10 seconds are used and the reported value is the mean of the scores across each interval considered.",
+    )?;
+
+    row += 3;
+    col += 1;
+    definitions.write(row, col, "EIA: Exact Interval Agreement. For each interval if both observers record the exact the same thing score 1, otherwise score 0.")?;
+    row += 2;
+    definitions.write(row, col, "PIA: Partial Interval Agreement. For each interval use the lower number recorded divided by the higher number recorded as the score (score 1 if both are zero).")?;
+    row += 2;
+    definitions.write(row, col, "TIA: Total Interval Agreement. For each interval if both observers recorded at least one response (or both recorded zero) score 1, otherwise score 0.")?;
+    row += 2;
+    definitions.write(row, col, "OIA: Occurrence Interval Agreement. As TIA but ignore intervals where NIETHER observer recorded an event.")?;
+    row += 2;
+    definitions.write(row, col, "NIA: Nonoccurrence Interval Agreement. As TIA but ignore intervals where BOTH observers recorded at least one event.")?;
+    row += 2;
+    definitions.write(
+        row,
+        col,
+        "ROC: Ratio of Counts. Smaller count of keypresses across the entire session divided by the larger.",
+    )?;
+    row += 2;
+    definitions.write(
+        row,
+        col,
+        "ROD: Ratio of Duration. Shorter duration across the entire session divided by the longer duration.",
+    )?;
 
     /////////////
     // SUMMARY //
