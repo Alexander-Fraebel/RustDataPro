@@ -18,11 +18,7 @@ use crate::{
 use anyhow::{Context, Result};
 use egui::{Color32, RichText, Ui};
 use egui_file_dialog::FileDialog;
-use std::{
-    fs::File,
-    io::{BufWriter, Write},
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
 pub struct IoaPage {
     pub ioa_finished: bool,
@@ -199,9 +195,9 @@ impl IoaPage {
 
         save_excel_workbook(&sum_data, &path, &merged_ksf, &self.data)?;
 
-        let mut writer = BufWriter::new(File::create(&format!("{}.txt", path))?);
-        writer.write_all(sum_data.to_json()?.as_bytes())?;
-        writer.flush()?;
+        // let mut writer = BufWriter::new(File::create(&format!("{}.txt", path))?);
+        // writer.write_all(sum_data.to_json()?.as_bytes())?;
+        // writer.flush()?;
 
         Ok(())
     }
