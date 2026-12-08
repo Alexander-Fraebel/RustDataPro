@@ -627,9 +627,11 @@ impl DataPro {
             ui.add_space(5.0);
 
             ui.horizontal(|ui| {
-                if ui.large_button("Select Files").clicked() {
-                    self.collate.select_file_dialog.pick_multiple();
-                }
+                ui.add_enabled_ui(self.data.client_loaded(), |ui| {
+                    if ui.large_button("Select Files").clicked() {
+                        self.collate.select_file_dialog.pick_multiple();
+                    }
+                });
                 ui.add_space(5.0);
                 if ui.large_green_button("Collate Files").clicked() {
                     self.collate.save_file_dialog.save_file();

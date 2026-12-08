@@ -35,7 +35,7 @@ impl Default for IoaPage {
     fn default() -> Self {
         Self {
             ioa_finished: false,
-            none_val: f32::NAN,
+            none_val: 1.0,
             select_file_dialog: FileDialog::new(),
             select_path: PathBuf::default(),
             save_file_dialog: FileDialog::new(),
@@ -132,6 +132,10 @@ impl IoaPage {
                     let ratio = ratio_agreement(primary_count, reli_count).unwrap_or(self.none_val);
                     ioa_data[key].total_count += ratio;
                     data[key].total_count = ratio;
+
+                    // Set NAN for the duration
+                    ioa_data[key].total_duration += f32::NAN;
+                    data[key].total_duration = f32::NAN;
                 }
             }
         }
@@ -267,9 +271,11 @@ impl DataPro {
             ui.add_space(15.0);
 
             ui.horizontal(|ui| {
-                if ui.large_button("Select Data").clicked() {
-                    self.ioa_page.select_file_dialog.pick_multiple();
-                }
+                ui.add_enabled_ui(self.data.client_loaded(), |ui| {
+                    if ui.large_button("Select Data").clicked() {
+                        self.ioa_page.select_file_dialog.pick_multiple();
+                    }
+                });
                 ui.add_space(5.0);
                 if ui.large_green_button("Calculate IOA").clicked() {
                     self.save_new_ioa_data()
