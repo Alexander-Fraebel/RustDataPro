@@ -216,7 +216,7 @@ impl DataPro {
                         });
 
                         ui.collapsing("KSF", |ui| {
-                            ui.monospace(&summary.ksf.pretty_print());
+                            ui.monospace(&summary.ksf.pretty_print_all());
                         }); 
 
                         ui.collapsing("Timeline", |ui| {

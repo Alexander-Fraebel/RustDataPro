@@ -188,7 +188,7 @@ impl DataPro {
             self.client_picker(ui);
             ui.add_space(15.0);
 
-            ui.add_enabled_ui(self.data.client_loaded(), |ui| {
+            ui.add_enabled_ui(self.client_loaded(), |ui| {
                 ui.horizontal(|ui| {
                     ui.file_picker(
                         &mut self.edit_assessments.file_dialog,

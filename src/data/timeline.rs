@@ -1,5 +1,5 @@
 use crate::{
-    data::{Ksf, OneDecimal},
+    data::{Ksf, OneDecimal, derived_key::DerivedKey},
     utils::rounded_f32,
 };
 
@@ -105,7 +105,7 @@ impl Timeline {
         (count, rounded_f32(duration))
     }
 
-    /// Summary of the frequency keys.
+    /// Summary of the frequency keys in the Ksf.
     pub fn calculate_frequency_data(&self, ksf: &Ksf) -> IndexMap<Key, u32> {
         let mut map = IndexMap::new();
         for key in ksf.freq_keys() {
@@ -114,11 +114,20 @@ impl Timeline {
         map
     }
 
-    /// Summary of the duration keys.
+    /// Summary of the duration keys in the Ksf.
     pub fn calculate_duration_data(&self, ksf: &Ksf) -> IndexMap<Key, (u32, f32)> {
         let mut map = IndexMap::new();
         for key in ksf.dura_keys() {
             map.insert(*key, self.key_statistics(*key));
+        }
+        map
+    }
+
+    /// Summary of the all of the derived keys in the Ksf.
+    pub fn caclulate_derived_data(&self, ksf: &Ksf) -> IndexMap<String, f32> {
+        let mut map = IndexMap::new();
+        for (name, key_def) in ksf.derived.iter() {
+            map.insert(name.clone(), self.calculate_derived_key(key_def));
         }
         map
     }
@@ -130,6 +139,61 @@ impl Timeline {
         let active_time = rounded_f32(total_time - pause_time);
 
         (total_time, active_time, pause_time)
+    }
+
+    /// Calculate information about a derived key. All information is reported as f32 including for Sum, During, and NotDuring keys.
+    pub fn calculate_derived_key(&self, key: &DerivedKey) -> f32 {
+        match key {
+            DerivedKey::None => 0.0,
+            DerivedKey::Sum(keys) => {
+                let mut sum = 0;
+                for k in keys.iter() {
+                    sum += self.key_statistics(*k).0;
+                }
+                sum as f32
+            }
+            DerivedKey::Ratio(key1, key2) => {
+                let numer = self.key_statistics(*key1).0 as f32;
+                let denom = self.key_statistics(*key2).0 as f32;
+                numer / denom
+            }
+            DerivedKey::During(key1, key2) => {
+                let mut count = 0;
+                let mut key_on = false;
+                for (k, _) in self.iter() {
+                    if k == key2 {
+                        if key_on {
+                            key_on = false;
+                        } else {
+                            key_on = true;
+                        }
+                    } else if k == key1 {
+                        if key_on {
+                            count += 1;
+                        }
+                    }
+                }
+                count as f32
+            }
+            DerivedKey::NotDuring(key1, key2) => {
+                let mut count = 0;
+                let mut key_off = true;
+                for (k, _) in self.iter() {
+                    if k == key2 {
+                        if key_off {
+                            key_off = false;
+                        } else {
+                            key_off = true;
+                        }
+                    } else if k == key1 {
+                        if key_off {
+                            count += 1;
+                        }
+                    }
+                }
+                count as f32
+            }
+        }
     }
 
     pub fn single_key(&self, key: Key) -> impl Iterator<Item = f32> {

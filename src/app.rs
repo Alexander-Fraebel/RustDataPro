@@ -149,7 +149,7 @@ impl DataPro {
     }
 
     pub fn client_picker(&mut self, ui: &mut egui::Ui) {
-        let client_picker_text = match self.data.client_loaded() {
+        let client_picker_text = match self.client_loaded() {
             true => &self.data.client.id,
             false => "Select Client",
         };
@@ -249,7 +249,7 @@ impl DataPro {
 
     /// Create the path to a file or folder that is inside the top of the active client folder. Returns an error if no client is loaded.
     pub fn path_to(&self, name: &str) -> Result<PathBuf> {
-        if !self.data.client_loaded() {
+        if !self.client_loaded() {
             return Err(anyhow::anyhow!(
                 "cannot find {} because {}",
                 name,
@@ -264,7 +264,7 @@ impl DataPro {
 
     /// Path to the client's directory
     pub fn path_to_client_dir(&self) -> PathBuf {
-        if !self.data.client_loaded() {
+        if !self.client_loaded() {
             self.root_dir()
         } else {
             Path::new(&self.root_directory).join(&self.data.client.id.to_string())
@@ -434,6 +434,10 @@ impl DataPro {
         )?;
         std::io::Write::flush(&mut writer)?;
         Ok(())
+    }
+
+    pub fn client_loaded(&self) -> bool {
+        self.data.client_loaded()
     }
 
     pub fn unload_client(&mut self) {

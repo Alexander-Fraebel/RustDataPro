@@ -627,80 +627,105 @@ impl DataPro {
             ui.add_space(5.0);
 
             ui.horizontal(|ui| {
-                ui.add_enabled_ui(self.data.client_loaded(), |ui| {
+                ui.add_enabled_ui(self.client_loaded(), |ui| {
                     if ui.large_button("Select Files").clicked() {
                         self.collate.select_file_dialog.pick_multiple();
+                    }                
+                    ui.add_space(5.0);
+                    if ui.large_button("Remove Reli").clicked() {
+                        self.collate.data = self.collate.data.iter().filter(|(d,_)| d.is_primary() ).cloned().collect();
                     }
+                    ui.add_space(5.0);
+                    if ui.large_green_button("Collate Files").clicked() {
+                        self.collate.save_file_dialog.save_file();
+                    }    
                 });
-                ui.add_space(5.0);
-                if ui.large_green_button("Collate Files").clicked() {
-                    self.collate.save_file_dialog.save_file();
-                }
+
+
             });
             ui.add_space(5.0);
 
             ui.horizontal(|ui| {
-                ui.vertical(|ui| {
-                    ui.monospace("KSF");
-                    ui.group(|ui| {
-                        ui.horizontal(|ui| {
-                            ui.add_space(5.0);
-                            if let Some(ksf) = &self.collate.ksf {
-                                let (freq, dura) = ksf.freq_and_dura();
-                                ui.vertical(|ui| {
-                                    ui.strong("Frequency Keys");
-                                    ui.add_space(2.0);
-                                    for (key, desc) in freq {
-                                        if let Some(b) = self.collate.keys_selector.get_mut(key) {
-                                            ui.checkbox(
-                                                b,
-                                                RichText::from(format!(
-                                                    "{:>2} {}",
-                                                    key.symbol_or_name(),
-                                                    desc
-                                                ))
-                                                .monospace(),
-                                            );
-                                        }
-                                    }
-                                });
-                                ui.add_space(10.0);
-                                ui.separator();
-                                ui.add_space(10.0);
-                                ui.vertical(|ui| {
-                                    ui.strong("Duration Keys");
-                                    ui.add_space(2.0);
-                                    for (key, desc) in dura {
-                                        if let Some(b) = self.collate.keys_selector.get_mut(key) {
-                                            ui.checkbox(
-                                                b,
-                                                RichText::from(format!(
-                                                    "{:>2} {}",
-                                                    key.symbol_or_name(),
-                                                    desc
-                                                ))
-                                                .monospace(),
-                                            );
-                                        }
-                                    }
-                                });
-                            } else {
-                                ui.vertical(|ui| {
-                                    ui.strong("Frequency Keys");
-                                    ui.add_space(50.0);
-                                });
-                                ui.add_space(10.0);
-                                ui.separator();
-                                ui.add_space(10.0);
-                                ui.vertical(|ui| {
-                                    ui.strong("Duration Keys");
-                                    ui.add_space(50.0);
-                                });
-                            }
-                            ui.add_space(5.0);
-                        });
-                    });
-                });
+                // ui.vertical(|ui| {
+                //     ui.monospace("KSF");
+                //     ui.group(|ui| {
+                //         ui.horizontal(|ui| {
+                //             ui.add_space(5.0);
+                //             if let Some(ksf) = &self.collate.ksf {
+                //                 let (freq, dura) = ksf.freq_and_dura();
+                //                 ui.vertical(|ui| {
+                //                     ui.strong("Frequency Keys");
+                //                     ui.add_space(2.0);
+                //                     for (key, desc) in freq {
+                //                         if let Some(b) = self.collate.keys_selector.get_mut(key) {
+                //                             ui.checkbox(
+                //                                 b,
+                //                                 RichText::from(format!(
+                //                                     " {} {}",
+                //                                     key.symbol_or_name(),
+                //                                     desc
+                //                                 ))
+                //                                 .monospace(),
+                //                             );
+                //                         }
+                //                     }
+                //                 });
+                //                 ui.add_space(10.0);
+                //                 ui.separator();
+                //                 ui.add_space(10.0);
+                //                 ui.vertical(|ui| {
+                //                     ui.strong("Duration Keys");
+                //                     ui.add_space(2.0);
+                //                     for (key, desc) in dura {
+                //                         if let Some(b) = self.collate.keys_selector.get_mut(key) {
+                //                             ui.checkbox(
+                //                                 b,
+                //                                 RichText::from(format!(
+                //                                     " {} {}",
+                //                                     key.symbol_or_name(),
+                //                                     desc
+                //                                 ))
+                //                                 .monospace(),
+                //                             );
+                //                         }
+                //                     }
+                //                 });                                                    
+                //                 ui.add_space(10.0);            
+                //                 ui.separator();
+                //                 ui.add_space(10.0);
+                //                 ui.vertical(|ui| {
+                //                     ui.strong("Derived Keys");
+                //                     ui.add_space(2.0);
+                //                     for (name, key_def) in ksf.derived.iter() {
+                //                             ui.checkbox(
+                //                                 &mut false,
+                //                                 RichText::from(format!(
+                //                                     " {} = {} IN PROGRESS",
+                //                                    name,
+                //                                 key_def
+                //                                 ))
+                //                                 .monospace(),
+                //                             );
+                                        
+                //                     }
+                //                 });
+                //             } else {
+                //                 ui.vertical(|ui| {
+                //                     ui.strong("Frequency Keys");
+                //                     ui.add_space(50.0);
+                //                 });
+                //                 ui.add_space(10.0);
+                //                 ui.separator();
+                //                 ui.add_space(10.0);
+                //                 ui.vertical(|ui| {
+                //                     ui.strong("Duration Keys");
+                //                     ui.add_space(50.0);
+                //                 });
+                //             }
+                //             ui.add_space(5.0);
+                //         });
+                //     });
+                // });
 
                 ui.vertical(|ui| {
                     ui.monospace("Files");

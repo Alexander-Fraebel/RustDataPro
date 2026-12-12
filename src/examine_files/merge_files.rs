@@ -69,7 +69,7 @@ impl DataPro {
             ui.add_space(5.0);
 
             ui.horizontal(|ui| {
-                ui.add_enabled_ui(self.data.client_loaded(), |ui| {
+                ui.add_enabled_ui(self.client_loaded(), |ui| {
                     if ui.large_button("Select Files").clicked() {
                         self.merger.select_file_dialog.pick_multiple();
                     }

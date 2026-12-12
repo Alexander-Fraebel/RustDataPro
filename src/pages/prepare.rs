@@ -5,7 +5,6 @@ use crate::{
     utils::{text_colors::warning_text, ui_elements::DataProUiElements, windows_error_dialog},
 };
 use anyhow::{Context, Result};
-use egui::RichText;
 use std::fs::File;
 use std::io::Write;
 
@@ -329,50 +328,38 @@ impl PrepareSession {
     fn ksf_display(app: &mut DataPro, ui: &mut egui::Ui) {
         app.ksf_picker(ui);
 
-        ui.spacing_mut().item_spacing = (0.0, 0.0).into();
-
         ui.add_space(10.0);
-        if app.data.ksf_loaded() {
-            ui.group(|ui| {
-                ui.horizontal(|ui| {
+
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing = (0.0, 0.0).into();
+            if let Some(ksf) = app.data.ksfs.get(app.data.chosen_ksf_name()) {
+                ui.group(|ui| {
+                    ui.vertical(|ui| {
+                        ui.monospace(ksf.pretty_print_freq());
+                    });
                     ui.add_space(5.0);
-                    if let Some(ksf) = app.data.ksfs.get(app.data.chosen_ksf_name()) {
-                        let (freq, dura) = ksf.freq_and_dura();
-                        ui.vertical(|ui| {
-                            ui.strong("Frequency Keys");
-                            ui.add_space(2.0);
-                            for (key, desc) in freq {
-                                ui.add(egui::Label::new(
-                                    RichText::from(format!("{:>2} {}", key.symbol_or_name(), desc))
-                                        .monospace()
-                                        .size(12.0),
-                                ));
-                            }
-                        });
-                        ui.add_space(10.0);
-                        ui.separator();
-                        ui.add_space(10.0);
-                        ui.vertical(|ui| {
-                            ui.strong("Duration Keys");
-                            ui.add_space(2.0);
-                            for (key, desc) in dura {
-                                ui.add(egui::Label::new(
-                                    RichText::from(format!("{:>2} {}", key.symbol_or_name(), desc))
-                                        .monospace()
-                                        .size(12.0),
-                                ));
-                            }
-                        });
-                    } else {
-                        ui.monospace(
-                            egui::RichText::new("ERROR INVALID KSF NAME")
-                                .color(ui.visuals().error_fg_color),
-                        );
-                    }
+                    ui.separator();
+                    ui.add_space(5.0);
+                    ui.vertical(|ui| {
+                        ui.monospace(ksf.pretty_print_dura());
+                    });
+                    ui.add_space(5.0);
+                    ui.separator();
+                    ui.add_space(5.0);
+                    ui.vertical(|ui| {
+                        ui.monospace(ksf.pretty_print_derived());
+                    });
                     ui.add_space(5.0);
                 });
-            });
-        }
+            } else {
+                ui.monospace(
+                    egui::RichText::new("ERROR INVALID KSF NAME")
+                        .color(ui.visuals().error_fg_color),
+                );
+            }
+        });
+
+        ui.add_space(5.0);
     }
 }
 
@@ -398,7 +385,7 @@ impl DataPro {
             .append(true) // Allow appending
             .create(true) // Creates the file if it doesn't exist
             .open(&temp_file_name)
-            .context("unable to create .temp file")?;
+            .context("unable to create .temp file when starting session")?;
 
         writeln!(
             file,
@@ -481,7 +468,7 @@ impl DataPro {
                     });
                     if cfg!(debug_assertions) {
                         ui.add_space(5.0);
-                        ui.add_enabled_ui(self.data.client_loaded(), |ui| {
+                        ui.add_enabled_ui(self.client_loaded(), |ui| {
                             if ui
                                 .button(warning_text("simulate 10 sessions (with reli)", ui))
                                 .clicked()
@@ -504,7 +491,7 @@ impl DataPro {
                 ui.add_space(50.0);
                 ui.vertical(|ui| {
                     ui.add_space(15.0);
-                    ui.add_enabled_ui(self.data.client_loaded(), |ui| {
+                    ui.add_enabled_ui(self.client_loaded(), |ui| {
                         ui.heading("Choose Keyboard Setup File (KSF)");
                         ui.add_space(5.0);
                         PrepareSession::ksf_display(self, ui);

@@ -1,6 +1,6 @@
 use crate::{
     app::DataPro,
-    data::{ALLOWED_KSF_KEYS, ClientAndSessionInfo, Ksf, KsfsData},
+    data::{ALLOWED_KSF_KEYS, ClientAndSessionInfo, Ksf, KsfsData, derived_key::DerivedKey},
     quick_error,
     utils::{
         are_you_sure_dialog, overwrite_file, ui_elements::DataProUiElements, windows_error_dialog,
@@ -45,9 +45,9 @@ fn parse_line(s: &str) -> Result<(Key, String)> {
     Ok((key, desc))
 }
 
-fn parse_derived_line(s: &str) -> Result<(String, String)> {
+fn parse_derived_line(s: &str) -> Result<(String, DerivedKey)> {
     match s.split_once("=") {
-        Some((name, desc)) => Ok((name.trim().into(), desc.trim().into())),
+        Some((name, desc)) => Ok((name.trim().into(), desc.trim().try_into()?)),
         None => Err(anyhow::anyhow!("no equals sign in line `{}`", s)),
     }
 }
@@ -205,7 +205,7 @@ impl KsfMaker {
                 dura.insert(k, d);
             }
         }
-        let mut derived: IndexMap<String, String> = IndexMap::new();
+        let mut derived: IndexMap<String, DerivedKey> = IndexMap::new();
         for line in self.derived.split("\n") {
             if !line.trim().is_empty() {
                 let (n, d) = parse_derived_line(line)?;
@@ -267,7 +267,7 @@ impl DataPro {
             self.client_picker(ui);
             ui.add_space(15.0);
 
-            ui.add_enabled_ui(self.data.client_loaded(), |ui| {
+            ui.add_enabled_ui(self.client_loaded(), |ui| {
                 ui.horizontal(|ui| {
                     ui.file_picker(&mut self.edit_ksfs.file_dialog, &self.edit_ksfs.save_path);
                     if ui.small_button("🔄").on_hover_text("refresh").clicked() {

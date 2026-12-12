@@ -30,6 +30,13 @@ where
     )
 }
 
+fn serialize_derived_data<S>(map: &IndexMap<String, f32>, serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+{
+    serializer.collect_map(map.iter().map(|(k, val)| (k, OneDecimal(*val))))
+}
+
 /// Output of a single session. Includes the Client and Session data along with the recorded keypresses and times, and the KSF to translate those.
 #[derive(Debug, Serialize, Deserialize, Clone, Default)]
 
@@ -52,6 +59,8 @@ pub struct SessionSummary {
     pub frequency_data: IndexMap<Key, u32>,
     #[serde(serialize_with = "serialize_duration_data")]
     pub duration_data: IndexMap<Key, (u32, f32)>,
+    #[serde(serialize_with = "serialize_derived_data")]
+    pub derived_data: IndexMap<String, f32>,
     // Notes
     pub notes: String,
     // Session information
@@ -236,6 +245,14 @@ impl SessionSummary {
         } else {
             Err(anyhow!(err.join("\n")))
         }
+    }
+
+    pub fn is_primary(&self) -> bool {
+        self.data_collection_type == DataCollectionType::Primary
+    }
+
+    pub fn is_reliability(&self) -> bool {
+        self.data_collection_type == DataCollectionType::Reliability
     }
 
     pub fn file_name_stem(&self) -> String {
@@ -454,27 +471,27 @@ impl SessionSummary {
         let mut rng1: StdRng = make_rng();
         let mut rng2: StdRng = make_rng();
 
-        let mut frequency: IndexMap<Key, u32> = IndexMap::new();
+        // let mut frequency: IndexMap<Key, u32> = IndexMap::new();
         let mut fkeys = Vec::new();
         let mut f_rates = Vec::new();
         let (freq, dura) = ksf.freq_and_dura_keys();
         for k in freq {
-            frequency.insert(*k, 0);
+            // frequency.insert(*k, 0);
             f_rates.push((*k, seeded_rng.random::<f32>()));
             fkeys.push(*k);
         }
-        let mut duration: IndexMap<Key, (u32, f32)> = IndexMap::new();
+        // let mut duration: IndexMap<Key, (u32, f32)> = IndexMap::new();
         let mut dkeys = Vec::new();
         let mut d_rates = Vec::new();
         let mut d_keys_used = HashMap::new();
         for k in dura {
-            duration.insert(*k, (0, 0.0));
+            // duration.insert(*k, (0, 0.0));
             d_rates.push((*k, seeded_rng.random::<f32>()));
             dkeys.push(*k);
         }
 
         // Reciprocal of the average time between keypresses
-        let lambda: f32 = 1.0 / ((rng1.random::<f32>() + 1.0) * 3.0);
+        let lambda: f32 = 1.0 / ((rng1.random::<f32>() + 1.0) * 2.0);
         let mut key_press_rng: StdRng = make_rng();
         let mut next_press = rand_distr::Exp::new(lambda)
             .unwrap()
@@ -494,15 +511,11 @@ impl SessionSummary {
             let t = rounded_f32(session_time);
             if rng1.random_bool(0.7) {
                 let k = f_rates.choose_weighted(&mut rng1, |item| item.1).unwrap().0;
-                *frequency.get_mut(&k).unwrap() += 1;
                 timeline.push((k, t));
             } else {
                 let k = d_rates.choose_weighted(&mut rng1, |item| item.1).unwrap().0;
                 timeline.push((k, t));
-                if let Some(last_time) = d_keys_used.remove(&k) {
-                    duration.get_mut(&k).unwrap().0 += 1;
-                    duration.get_mut(&k).unwrap().1 += t - last_time;
-                } else {
+                if d_keys_used.remove(&k).is_none() {
                     d_keys_used.insert(k, t);
                 }
                 // Invert the rate at which the key appears so that high probability keys don't contantly go on and off
@@ -513,10 +526,7 @@ impl SessionSummary {
                 });
             };
         }
-        for (k, last_time) in d_keys_used.iter() {
-            duration.get_mut(k).unwrap().0 += 1;
-            duration.get_mut(k).unwrap().1 += rounded_f32(session_time - last_time);
-        }
+
         timeline.push((Key::Escape, rounded_f32(session_time)));
 
         let prim = SessionSummary {
@@ -524,8 +534,9 @@ impl SessionSummary {
             total_time: rounded_f32(session_time),
             pause_time: 0.0,
             active_time: rounded_f32(session_time),
-            frequency_data: frequency.clone(),
-            duration_data: duration.clone(),
+            frequency_data: timeline.calculate_frequency_data(&ksf),
+            duration_data: timeline.calculate_duration_data(&ksf),
+            derived_data: timeline.caclulate_derived_data(&ksf),
             timeline: timeline.clone(),
             ksf: ksf.clone(),
             client_name: client.name.clone(),
@@ -585,34 +596,14 @@ impl SessionSummary {
                 lo += step;
             }
 
-            // Recalculate the summary data from the new timeline
-            frequency.iter_mut().for_each(|x| *x.1 = 0);
-            duration.iter_mut().for_each(|x| *x.1 = (0, 0.0));
-            d_keys_used.clear();
-            for (key, time) in timeline.iter() {
-                if fkeys.contains(key) {
-                    *frequency.get_mut(key).unwrap() += 1
-                } else if dkeys.contains(key) {
-                    if let Some(last_time) = d_keys_used.remove(key) {
-                        duration.get_mut(key).unwrap().0 += 1;
-                        duration.get_mut(key).unwrap().1 += *time - last_time;
-                    } else {
-                        d_keys_used.insert(*key, *time);
-                    }
-                }
-            }
-            for (k, last_time) in d_keys_used.iter() {
-                duration.get_mut(k).unwrap().0 += 1;
-                duration.get_mut(k).unwrap().1 += rounded_f32(session_time - last_time);
-            }
-
             let reli = SessionSummary {
                 session_start_time: date_time_string(&Local::now()),
                 total_time: session_time,
                 pause_time: 0.0,
                 active_time: session_time,
-                frequency_data: frequency.clone(),
-                duration_data: duration.clone(),
+                frequency_data: timeline.calculate_frequency_data(&ksf),
+                duration_data: timeline.calculate_duration_data(&ksf),
+                derived_data: timeline.caclulate_derived_data(&ksf),
                 timeline: timeline.clone(),
                 ksf: ksf.clone(),
                 client_name: client.name.clone(),

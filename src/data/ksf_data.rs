@@ -8,6 +8,8 @@ use std::{
     path::Path,
 };
 
+use crate::data::derived_key::DerivedKey;
+
 /// KSFs can use only Alphanumeric keys
 pub const ALLOWED_KSF_KEYS: [Key; 36] = [
     Key::Num0,
@@ -59,7 +61,7 @@ pub struct Ksf {
     #[serde(rename(serialize = "duration", deserialize = "duration"))]
     pub dura: IndexMap<Key, String>,
     #[serde(default)]
-    pub derived: IndexMap<String, String>, // name and description
+    pub derived: IndexMap<String, DerivedKey>, // name and description
 }
 
 impl Ksf {
@@ -126,7 +128,7 @@ impl Ksf {
         self.dura_keys().contains(key)
     }
 
-    pub fn pretty_print(&self) -> String {
+    pub fn pretty_print_freq(&self) -> String {
         let mut out = String::new();
         out.push_str("Frequency\n");
         out.push_str(
@@ -136,7 +138,12 @@ impl Ksf {
                 .map(|(k, d)| format!("  {}, {d}", k.symbol_or_name()))
                 .join("\n"),
         );
-        out.push_str("\nDuration\n");
+        out
+    }
+
+    pub fn pretty_print_dura(&self) -> String {
+        let mut out = String::new();
+        out.push_str("Duration\n");
         out.push_str(
             &self
                 .dura
@@ -144,7 +151,12 @@ impl Ksf {
                 .map(|(k, d)| format!("  {}, {d}", k.symbol_or_name()))
                 .join("\n"),
         );
-        out.push_str("\nDerived\n");
+        out
+    }
+
+    pub fn pretty_print_derived(&self) -> String {
+        let mut out = String::new();
+        out.push_str("Derived\n");
         out.push_str(
             &self
                 .derived
@@ -152,6 +164,16 @@ impl Ksf {
                 .map(|(n, d)| format!("  {n} = {d}"))
                 .join("\n"),
         );
+        out
+    }
+
+    pub fn pretty_print_all(&self) -> String {
+        let mut out = String::new();
+        out.push_str(&self.pretty_print_freq());
+        out.push('\n');
+        out.push_str(&self.pretty_print_dura());
+        out.push('\n');
+        out.push_str(&self.pretty_print_derived());
         out
     }
 
@@ -201,7 +223,19 @@ impl Ksf {
                     "J": "Stereotypy"
                 },
                 "derived": {
-                    "CDB": "A + D + B"
+                    "CDB": {
+                        "Sum": [
+                            "A",
+                            "D",
+                            "S"
+                        ]
+                    },
+                    "CoopRate": {
+                        "Ratio": ["C", "I"]
+                    },
+                    "AggEOA": {
+                        "During": ["A", "4"]
+                    }
                 }
             }"#,
         ))
