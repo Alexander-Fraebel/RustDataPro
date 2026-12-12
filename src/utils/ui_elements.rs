@@ -2,6 +2,8 @@ use egui::{Color32, Response, RichText, Ui};
 use egui_file_dialog::FileDialog;
 use std::path::PathBuf;
 
+use crate::data::Ksf;
+
 macro_rules! simple_custom_button {
     ($ui:expr, $text:ident, $fill:expr) => {
         $ui.add_sized(
@@ -21,6 +23,7 @@ pub trait DataProUiElements {
     fn lock_unlock_button(&mut self, condition: &mut bool) -> Response;
     fn directory_picker(&mut self, file_dialog: &mut FileDialog, directory_name: &PathBuf);
     fn file_picker(&mut self, file_dialog: &mut FileDialog, directory_name: &PathBuf);
+    fn ksf_display(&mut self, ksf: Option<&Ksf>);
 }
 
 impl DataProUiElements for Ui {
@@ -80,5 +83,31 @@ impl DataProUiElements for Ui {
         {
             file_dialog.pick_file();
         }
+    }
+
+    fn ksf_display(&mut self, ksf: Option<&Ksf>) {
+        self.horizontal(|ui| {
+            ui.spacing_mut().item_spacing = (0.0, 0.0).into();
+            if let Some(ksf) = ksf {
+                ui.group(|ui| {
+                    ui.vertical(|ui| {
+                        ui.monospace(ksf.pretty_print_freq());
+                    });
+                    ui.add_space(5.0);
+                    ui.separator();
+                    ui.add_space(5.0);
+                    ui.vertical(|ui| {
+                        ui.monospace(ksf.pretty_print_dura());
+                    });
+                    ui.add_space(5.0);
+                    ui.separator();
+                    ui.add_space(5.0);
+                    ui.vertical(|ui| {
+                        ui.monospace(ksf.pretty_print_derived());
+                    });
+                    ui.add_space(5.0);
+                });
+            }
+        });
     }
 }

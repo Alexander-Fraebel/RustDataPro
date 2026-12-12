@@ -727,6 +727,8 @@ impl DataPro {
                 //     });
                 // });
 
+                ui.ksf_display(self.collate.ksf.as_ref());
+
                 ui.vertical(|ui| {
                     ui.monospace("Files");
                     ui.group(|ui| {

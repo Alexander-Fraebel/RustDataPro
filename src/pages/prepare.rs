@@ -330,34 +330,7 @@ impl PrepareSession {
 
         ui.add_space(10.0);
 
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing = (0.0, 0.0).into();
-            if let Some(ksf) = app.data.ksfs.get(app.data.chosen_ksf_name()) {
-                ui.group(|ui| {
-                    ui.vertical(|ui| {
-                        ui.monospace(ksf.pretty_print_freq());
-                    });
-                    ui.add_space(5.0);
-                    ui.separator();
-                    ui.add_space(5.0);
-                    ui.vertical(|ui| {
-                        ui.monospace(ksf.pretty_print_dura());
-                    });
-                    ui.add_space(5.0);
-                    ui.separator();
-                    ui.add_space(5.0);
-                    ui.vertical(|ui| {
-                        ui.monospace(ksf.pretty_print_derived());
-                    });
-                    ui.add_space(5.0);
-                });
-            } else {
-                ui.monospace(
-                    egui::RichText::new("ERROR INVALID KSF NAME")
-                        .color(ui.visuals().error_fg_color),
-                );
-            }
-        });
+        ui.ksf_display(app.data.ksfs.get(app.data.chosen_ksf_name()));
 
         ui.add_space(5.0);
     }
