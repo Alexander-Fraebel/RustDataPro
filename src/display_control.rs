@@ -65,6 +65,9 @@ impl DataPro {
         self.save_and_reload_ksfs_and_assessments();
         self.display_info.active_page = Page::CreateClient;
         self.display_info.sidebar_open = true;
+        if self.new_client_page.created {
+            self.new_client_page.reset();
+        }
     }
 
     pub fn go_to_edit_assessments(&mut self) {

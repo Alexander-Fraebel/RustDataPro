@@ -134,30 +134,40 @@ pub fn client_prep_controls(app: &mut DataPro, ui: &mut egui::Ui) {
                 &mut check_if_session_can_start,
                 true,
             )
-            .long_touched()
+            .lost_focus()
             {
                 quick_error!(app.overwrite_client_data());
             }
             ui.end_row();
 
-            // Not saved to any file.
-            edit_box(
+            // Saved in the config.
+            if edit_box(
                 ui,
                 "Session Therapist",
                 &mut app.data.session.therapist,
                 &mut check_if_session_can_start,
                 true,
-            );
+            )
+            .lost_focus()
+            {
+                app.config.last_therapist = app.data.session.therapist.clone();
+                quick_error!(app.overwrite_client_data());
+            }
             ui.end_row();
 
-            // Not saved to any file.
-            edit_box(
+            // Saved in the config.
+            if edit_box(
                 ui,
                 "Data Collector",
                 &mut app.data.session.data_collector,
                 &mut check_if_session_can_start,
                 true,
-            );
+            )
+            .lost_focus()
+            {
+                app.config.last_data_collector = app.data.session.data_collector.clone();
+                quick_error!(app.overwrite_client_data());
+            }
             ui.end_row();
 
             ui.label("Primary/Reliability");

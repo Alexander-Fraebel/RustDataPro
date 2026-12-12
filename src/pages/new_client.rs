@@ -1,8 +1,8 @@
 use crate::{
     app::DataPro,
     config::{
-        ASSESSMENTS_FILE_NAME, CLIENT_DATA_FILE_NAME, IOA_DATA_FOLDER_NAME, KSF_FILE_NAME,
-        SESSION_DATA_FOLDER_NAME,
+        ASSESSMENTS_FILE_NAME, CLIENT_DATA_FILE_NAME, DATE_FORMAT, IOA_DATA_FOLDER_NAME,
+        KSF_FILE_NAME, SESSION_DATA_FOLDER_NAME,
     },
     data::{AssessmentsData, ClientInfo, KsfsData},
     quick_error,
@@ -20,7 +20,7 @@ use std::{
 
 pub struct CreateClient {
     client: ClientInfo,
-    created: bool,
+    pub created: bool,
 }
 
 impl Default for CreateClient {
@@ -33,6 +33,10 @@ impl Default for CreateClient {
 }
 
 impl CreateClient {
+    pub fn reset(&mut self) {
+        *self = Self::default()
+    }
+
     fn create_new_client_folder(&mut self, root_directory: &PathBuf) -> Result<()> {
         let client_path = Path::new(root_directory).join(self.client.id.to_string());
 
@@ -93,7 +97,7 @@ impl DataPro {
                 .min_col_width(150.0)
                 .spacing((10.0, 10.0))
                 .show(ui, |ui| {
-                    ui.label("Client ID (MRN)");
+                    ui.label("Client ID");
                     if ui
                         .text_edit_singleline(&mut self.new_client_page.client.id)
                         .changed()
@@ -111,7 +115,7 @@ impl DataPro {
                     }
                     ui.end_row();
 
-                    ui.label("Client Name");
+                    ui.label("Client Name (optional)");
                     if ui
                         .text_edit_singleline(&mut self.new_client_page.client.name)
                         .changed()
@@ -147,7 +151,7 @@ impl DataPro {
                     }
                     if ui.button("today").clicked() {
                         self.new_client_page.client.date_of_admission =
-                            Local::now().date_naive().format("%m-%d-%Y").to_string();
+                            Local::now().date_naive().format(DATE_FORMAT).to_string();
                         self.new_client_page.created = false;
                     }
                     ui.end_row();
@@ -162,20 +166,23 @@ impl DataPro {
                     ui.end_row();
                 });
 
-            ui.add_enabled_ui(!self.new_client_page.client.id.is_empty(), |ui| {
-                if ui
-                    .large_green_button("SAVE")
-                    .on_disabled_hover_text("client must have an ID assigned")
-                    .clicked()
-                {
-                    self.new_client_page.client.trim_all_fields();
-                    quick_error!(
-                        self.new_client_page
-                            .create_new_client_folder(&self.root_directory)
-                    );
-                    self.new_client_page.created = true;
-                }
-            });
+            ui.add_enabled_ui(
+                !self.new_client_page.client.mandatory_creation_fields_set(),
+                |ui| {
+                    if ui
+                        .large_green_button("SAVE")
+                        .on_disabled_hover_text("all fields other than Client Name are required")
+                        .clicked()
+                    {
+                        self.new_client_page.client.trim_all_fields();
+                        quick_error!(
+                            self.new_client_page
+                                .create_new_client_folder(&self.root_directory)
+                        );
+                        self.new_client_page.created = true;
+                    }
+                },
+            );
             ui.add_space(5.0);
 
             if self.new_client_page.created {

@@ -15,6 +15,7 @@ pub const KSF_FILE_NAME: &'static str = "ksf_data.txt";
 pub const CONFIG_FILE_NAME: &'static str = "config.json";
 pub const SESSION_DATA_FOLDER_NAME: &'static str = "Session Records";
 pub const IOA_DATA_FOLDER_NAME: &'static str = "IOA Data";
+pub const DATE_FORMAT: &'static str = "%m-%d-%Y";
 
 pub fn path_to_config_file() -> Result<PathBuf> {
     Ok(std::env::current_dir()
@@ -36,6 +37,10 @@ pub struct Config {
     pub zoom: f32,
     #[serde(default = "hardcoded_root_dir")]
     pub root_dir: String,
+    #[serde(default)]
+    pub last_therapist: String,
+    #[serde(default)]
+    pub last_data_collector: String,
 }
 
 impl Default for Config {
@@ -43,6 +48,8 @@ impl Default for Config {
         Self {
             zoom: hardcoded_zoom(),
             root_dir: hardcoded_root_dir(),
+            last_therapist: String::default(),
+            last_data_collector: String::default(),
         }
     }
 }
