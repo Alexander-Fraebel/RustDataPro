@@ -4,7 +4,7 @@ use crate::{
     quick_error,
     utils::{text_colors::warning_text, ui_elements::DataProUiElements, windows_error_dialog},
 };
-use anyhow::Result;
+use anyhow::{Context, Result};
 use egui::RichText;
 use std::fs::File;
 use std::io::Write;
@@ -385,9 +385,10 @@ impl DataPro {
         }
 
         let mut file = File::options()
-            .append(true)
+            .append(true) // Allow appending
             .create(true) // Creates the file if it doesn't exist
-            .open(&temp_file_name)?;
+            .open(&temp_file_name)
+            .context("unable to create .temp file")?;
 
         writeln!(
             file,
@@ -405,7 +406,7 @@ impl DataPro {
             blank.therapist,
             blank.data_collector,
             blank.data_collection_type,
-            blank.ksf.to_json()?
+            blank.ksf.to_json().context("while creating .temp file")?
         )?;
         self.session.temp_file = Some(Box::new((file, temp_file_name)));
 
@@ -482,22 +483,6 @@ impl DataPro {
                                         &self.data,
                                         i,
                                         true,
-                                        1234567890,
-                                    );
-                                }
-                                self.data.current_session += 10;
-                            }
-                            if ui
-                                .button(warning_text("simulate 10 primary sessions", ui))
-                                .clicked()
-                            {
-                                for i in self.data.current_session..(self.data.current_session + 10)
-                                {
-                                    crate::data::SessionSummary::simulate_session_results(
-                                        self.path_assessment_condition_dir(),
-                                        &self.data,
-                                        i,
-                                        false,
                                         1234567890,
                                     );
                                 }

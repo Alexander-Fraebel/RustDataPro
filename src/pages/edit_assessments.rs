@@ -188,11 +188,18 @@ impl DataPro {
             self.client_picker(ui);
             ui.add_space(15.0);
 
-            ui.label("File Location:");
-            ui.file_picker(
-                &mut self.edit_assessments.file_dialog,
-                &self.edit_assessments.save_path,
-            );
+            ui.add_enabled_ui(self.data.client_loaded(), |ui| {
+                ui.horizontal(|ui| {
+                    ui.file_picker(
+                        &mut self.edit_assessments.file_dialog,
+                        &self.edit_assessments.save_path,
+                    );
+                    if ui.small_button("🔄").on_hover_text("refresh").clicked() {
+                        quick_error!(self.load_assessments());
+                    }
+                });
+            });
+
             ui.add_space(10.0);
 
             assessments_controller(self, ui)

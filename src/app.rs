@@ -231,10 +231,12 @@ impl DataPro {
         }
     }
 
+    /// The root directoy defined by the config file. Usually C:\DataProClients
     pub fn root_dir(&self) -> PathBuf {
         PathBuf::from(&self.config.root_dir)
     }
 
+    /// Try to read the config file from the directory the application is in.
     pub fn reload_config(&mut self, ui: &mut egui::Ui) {
         match Config::try_from_current_dir() {
             Ok(config) => {

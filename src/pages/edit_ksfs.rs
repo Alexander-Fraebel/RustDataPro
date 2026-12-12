@@ -1,8 +1,10 @@
 use crate::{
     app::DataPro,
     data::{ALLOWED_KSF_KEYS, ClientAndSessionInfo, Ksf, KsfsData},
-    utils::ui_elements::DataProUiElements,
-    utils::{are_you_sure_dialog, overwrite_file, windows_error_dialog},
+    quick_error,
+    utils::{
+        are_you_sure_dialog, overwrite_file, ui_elements::DataProUiElements, windows_error_dialog,
+    },
 };
 use anyhow::Result;
 use egui::{Key, RichText, TextStyle};
@@ -43,12 +45,33 @@ fn parse_line(s: &str) -> Result<(Key, String)> {
     Ok((key, desc))
 }
 
+fn parse_derived_line(s: &str) -> Result<(String, String)> {
+    match s.split_once("=") {
+        Some((name, desc)) => Ok((name.trim().into(), desc.trim().into())),
+        None => Err(anyhow::anyhow!("no equals sign in line `{}`", s)),
+    }
+}
+
 fn entry_row(ui: &mut egui::Ui, string: &mut String, changes_made: &mut bool, label: &str) {
     ui.label(label);
     if ui
         .add(
             egui::TextEdit::multiline(string)
                 .hint_text(RichText::from("A, Description\nB, Description\n...").monospace())
+                .font(TextStyle::Monospace),
+        )
+        .changed()
+    {
+        *changes_made = true;
+    }
+}
+
+fn derived_row(ui: &mut egui::Ui, string: &mut String, changes_made: &mut bool, label: &str) {
+    ui.label(label);
+    if ui
+        .add(
+            egui::TextEdit::multiline(string)
+                .hint_text(RichText::from("A = Definition\nB = Definition\n...").monospace())
                 .font(TextStyle::Monospace),
         )
         .changed()
@@ -105,6 +128,14 @@ fn ksf_scroller(app: &mut DataPro, ui: &mut egui::Ui) -> egui::scroll_area::Scro
                     &mut app.edit_ksfs.changes_made,
                     "Duration Keys",
                 );
+                ui.add_space(5.0);
+
+                derived_row(
+                    ui,
+                    &mut ksf_maker.derived,
+                    &mut app.edit_ksfs.changes_made,
+                    "Derived Keys",
+                );
                 ui.add_space(30.0);
             }
         })
@@ -134,6 +165,7 @@ pub struct KsfMaker {
     name: String,
     freq: String,
     dura: String,
+    derived: String,
 }
 
 impl KsfMaker {
@@ -149,6 +181,11 @@ impl KsfMaker {
                 .dura
                 .iter()
                 .map(|(k, d)| format!("{}, {}", k.symbol_or_name(), d))
+                .join("\n"),
+            derived: ksf
+                .derived
+                .iter()
+                .map(|(n, d)| format!("{} = {}", n, d))
                 .join("\n"),
         }
     }
@@ -168,7 +205,18 @@ impl KsfMaker {
                 dura.insert(k, d);
             }
         }
-        Ok(Ksf { freq, dura })
+        let mut derived: IndexMap<String, String> = IndexMap::new();
+        for line in self.derived.split("\n") {
+            if !line.trim().is_empty() {
+                let (n, d) = parse_derived_line(line)?;
+                derived.insert(n, d);
+            }
+        }
+        Ok(Ksf {
+            freq,
+            dura,
+            derived,
+        })
     }
 }
 
@@ -210,10 +258,8 @@ impl DataPro {
         if let Some(pathbuf) = self.edit_ksfs.file_dialog.take_picked() {
             self.data.client.ksfs_path = pathbuf.to_string_lossy().to_string();
             self.edit_ksfs.save_path = pathbuf;
-            self.load_ksfs_file()
-                .expect("unable to load KsfsData from file");
-            self.overwrite_client_data()
-                .expect("unable to save ClientData");
+            quick_error!(self.load_ksfs_file());
+            quick_error!(self.overwrite_client_data());
         }
 
         egui::CentralPanel::default().show(ui, |ui| {
@@ -221,8 +267,15 @@ impl DataPro {
             self.client_picker(ui);
             ui.add_space(15.0);
 
-            ui.label("File Location:");
-            ui.file_picker(&mut self.edit_ksfs.file_dialog, &self.edit_ksfs.save_path);
+            ui.add_enabled_ui(self.data.client_loaded(), |ui| {
+                ui.horizontal(|ui| {
+                    ui.file_picker(&mut self.edit_ksfs.file_dialog, &self.edit_ksfs.save_path);
+                    if ui.small_button("🔄").on_hover_text("refresh").clicked() {
+                        quick_error!(self.load_ksfs_file());
+                    }
+                });
+            });
+
             ui.add_space(10.0);
 
             ksf_controller(self, ui)

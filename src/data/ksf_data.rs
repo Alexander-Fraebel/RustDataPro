@@ -52,10 +52,14 @@ pub const ALLOWED_KSF_KEYS: [Key; 36] = [
 /// List of frequency keybinds and duration keybinds.
 #[derive(Serialize, Deserialize, Default, Debug, Clone, PartialEq, Eq)]
 pub struct Ksf {
+    #[serde(default)]
     #[serde(rename(serialize = "frequency", deserialize = "frequency"))]
     pub freq: IndexMap<Key, String>,
+    #[serde(default)]
     #[serde(rename(serialize = "duration", deserialize = "duration"))]
     pub dura: IndexMap<Key, String>,
+    #[serde(default)]
+    pub derived: IndexMap<String, String>, // name and description
 }
 
 impl Ksf {
@@ -77,14 +81,6 @@ impl Ksf {
         )
     }
 
-    /// Frequency descriptions and duration descriptions.
-    pub fn descriptions(&self) -> (impl Iterator<Item = &String>, impl Iterator<Item = &String>) {
-        (
-            self.freq.iter().map(|(_, d)| d),
-            self.dura.iter().map(|(_, d)| d),
-        )
-    }
-
     /// Iterator over frequency keys.
     pub fn freq_keys(&self) -> impl Iterator<Item = &Key> {
         self.freq.iter().map(|(k, _)| k)
@@ -93,6 +89,11 @@ impl Ksf {
     /// Iterator over duration keys.
     pub fn dura_keys(&self) -> impl Iterator<Item = &Key> {
         self.dura.iter().map(|(k, _)| k)
+    }
+
+    /// Iterator over derived keys.
+    pub fn derived_keys(&self) -> impl Iterator<Item = &String> {
+        self.derived.iter().map(|(k, _)| k)
     }
 
     /// Create a single IndexMap by cloning the contents of the Ksf. Assumes all keys are unique.
@@ -143,6 +144,14 @@ impl Ksf {
                 .map(|(k, d)| format!("  {}, {d}", k.symbol_or_name()))
                 .join("\n"),
         );
+        out.push_str("\nDerived\n");
+        out.push_str(
+            &self
+                .derived
+                .iter()
+                .map(|(n, d)| format!("  {n} = {d}"))
+                .join("\n"),
+        );
         out
     }
 
@@ -157,6 +166,12 @@ impl Ksf {
         for (key, desc) in &other.dura {
             self.dura
                 .entry(*key)
+                .and_modify(|s| *s = desc.clone())
+                .or_insert(desc.clone());
+        }
+        for (name, desc) in &other.derived {
+            self.derived
+                .entry(name.clone())
                 .and_modify(|s| *s = desc.clone())
                 .or_insert(desc.clone());
         }
@@ -184,6 +199,9 @@ impl Ksf {
                     "4": "Sr+",
                     "5": "Sdelta",
                     "J": "Stereotypy"
+                },
+                "derived": {
+                    "CDB": "A + D + B"
                 }
             }"#,
         ))
