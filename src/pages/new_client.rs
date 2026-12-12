@@ -38,7 +38,7 @@ impl CreateClient {
 
         // Do these first to catch errors before any files and folders are created.
         let ksf = KsfsData::example().to_json()?;
-        let assessments = AssessmentsData::example().to_json()?;
+        let assessments = AssessmentsData::example();
         let client = self.client.to_json()?;
 
         // Create a new directory for the client inside the root
@@ -59,8 +59,21 @@ impl CreateClient {
 
         // Create a default assessments file with an FA and conditions
         let mut writer = File::create_new(Path::new(&client_path.join(ASSESSMENTS_FILE_NAME)))?;
-        writer.write_all(assessments.as_bytes())?;
+        writer.write_all(assessments.to_json()?.as_bytes())?;
         writer.flush()?;
+
+        // Populate the Session Data fold
+        for (name, assessment) in assessments.iter() {
+            std::fs::create_dir(&client_path.join(SESSION_DATA_FOLDER_NAME).join(name))?;
+            for condition in assessment.conditions.iter() {
+                std::fs::create_dir(
+                    client_path
+                        .join(SESSION_DATA_FOLDER_NAME)
+                        .join(name)
+                        .join(condition),
+                )?;
+            }
+        }
 
         // Create a template KSF file
         let mut writer = File::create_new(Path::new(&client_path.join(KSF_FILE_NAME)))?;

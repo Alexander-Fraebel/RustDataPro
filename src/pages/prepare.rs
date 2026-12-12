@@ -78,7 +78,7 @@ pub fn client_prep_controls(app: &mut DataPro, ui: &mut egui::Ui) {
                         }
                     }
                     Err(_e) => {
-                        // indicate invalid date with ERROR, red text, and hover text explanation
+                        // indicate invalid date with ERROR amnd red text
                         ui.add(
                             egui::TextEdit::singleline(&mut format!("ERROR"))
                                 .text_color(ui.visuals().error_fg_color)
@@ -113,35 +113,29 @@ pub fn client_prep_controls(app: &mut DataPro, ui: &mut egui::Ui) {
             ui.end_row();
 
             // Saved to client file.
-            edit_box(
+            if edit_box(
                 ui,
                 "Case Manager",
                 &mut app.data.client.case_manager,
                 &mut check_if_session_can_start,
-                app.prep_session.edit_case_manager,
-            );
-            if ui
-                .lock_unlock_button(&mut app.prep_session.edit_case_manager)
-                .clicked()
+                true,
+            )
+            .lost_focus()
             {
-                check_if_session_can_start = true;
                 quick_error!(app.overwrite_client_data());
-            };
+            }
             ui.end_row();
 
             // Saved to client file.
-            edit_box(
+            if edit_box(
                 ui,
                 "Primary Therapist",
                 &mut app.data.client.primary_therapist,
                 &mut check_if_session_can_start,
-                app.prep_session.edit_primary_therapist,
-            );
-            if ui
-                .lock_unlock_button(&mut app.prep_session.edit_primary_therapist)
-                .clicked()
+                true,
+            )
+            .long_touched()
             {
-                check_if_session_can_start = true;
                 quick_error!(app.overwrite_client_data());
             }
             ui.end_row();

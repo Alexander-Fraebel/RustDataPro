@@ -179,10 +179,8 @@ impl DataPro {
         if let Some(pathbuf) = self.edit_assessments.file_dialog.take_picked() {
             self.data.client.assessments_path = pathbuf.to_string_lossy().to_string();
             self.edit_assessments.save_path = pathbuf;
-            self.load_assessments()
-                .expect("unable to load Assessments from file");
-            self.overwrite_client_data()
-                .expect("unable to save ClientData");
+            quick_error!(self.load_assessments());
+            quick_error!(self.overwrite_client_data());
         }
 
         egui::CentralPanel::default().show(ui, |ui| {

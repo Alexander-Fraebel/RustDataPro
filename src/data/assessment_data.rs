@@ -24,17 +24,6 @@ impl Default for Assessment {
 }
 
 impl Assessment {
-    pub fn new<I>(conditions: I) -> Self
-    where
-        I: IntoIterator<Item = String>,
-    {
-        Self {
-            session: 1,
-            preferred_ksf: String::new(),
-            conditions: IndexSet::from_iter(conditions.into_iter()),
-        }
-    }
-
     pub fn first_condition(&self) -> Option<&String> {
         self.conditions.first()
     }

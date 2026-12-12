@@ -28,8 +28,6 @@ pub struct ClientAndSessionInfo {
 }
 
 impl ClientAndSessionInfo {
-    crate::to_and_from_json!(self, "ClientAndSessionInfo");
-
     pub fn clear(&mut self) {
         *self = Self::default()
     }
@@ -168,4 +166,6 @@ impl ClientAndSessionInfo {
 
         self.misconfigs = misconfigs.join("\n");
     }
+
+    crate::to_and_from_json!(self, "ClientAndSessionInfo");
 }
