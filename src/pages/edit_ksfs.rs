@@ -1,6 +1,6 @@
 use crate::{
     app::DataPro,
-    data::{ALLOWED_KSF_KEYS, ClientAndSessionInfo, Ksf, KsfsData, derived_key::DerivedKey},
+    data::{ALLOWED_KSF_KEYS, ClientAndSessionInfo, Ksf, KsfsData, derived_key::DerivedFreqKeyDef},
     quick_error,
     utils::{
         are_you_sure_dialog, overwrite_file, ui_elements::DataProUiElements, windows_error_dialog,
@@ -45,7 +45,7 @@ fn parse_line(s: &str) -> Result<(Key, String)> {
     Ok((key, desc))
 }
 
-fn parse_derived_line(s: &str) -> Result<(String, DerivedKey)> {
+fn parse_derived_line(s: &str) -> Result<(String, DerivedFreqKeyDef)> {
     match s.split_once("=") {
         Some((name, desc)) => Ok((name.trim().into(), desc.trim().try_into()?)),
         None => Err(anyhow::anyhow!("no equals sign in line `{}`", s)),
@@ -205,7 +205,7 @@ impl KsfMaker {
                 dura.insert(k, d);
             }
         }
-        let mut derived: IndexMap<String, DerivedKey> = IndexMap::new();
+        let mut derived: IndexMap<String, DerivedFreqKeyDef> = IndexMap::new();
         for line in self.derived.split("\n") {
             if !line.trim().is_empty() {
                 let (n, d) = parse_derived_line(line)?;

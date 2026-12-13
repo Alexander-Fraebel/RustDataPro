@@ -8,7 +8,7 @@ use std::{
     path::Path,
 };
 
-use crate::data::derived_key::DerivedKey;
+use crate::data::derived_key::DerivedFreqKeyDef;
 
 /// KSFs can use only Alphanumeric keys
 pub const ALLOWED_KSF_KEYS: [Key; 36] = [
@@ -61,7 +61,7 @@ pub struct Ksf {
     #[serde(rename(serialize = "duration", deserialize = "duration"))]
     pub dura: IndexMap<Key, String>,
     #[serde(default)]
-    pub derived: IndexMap<String, DerivedKey>, // name and description
+    pub derived: IndexMap<String, DerivedFreqKeyDef>, // name and description
 }
 
 impl Ksf {
@@ -229,9 +229,6 @@ impl Ksf {
                             "D",
                             "S"
                         ]
-                    },
-                    "CoopRate": {
-                        "Ratio": ["C", "I"]
                     },
                     "AggEOA": {
                         "During": ["A", "4"]

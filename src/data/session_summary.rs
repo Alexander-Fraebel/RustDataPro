@@ -30,17 +30,12 @@ where
     )
 }
 
-fn serialize_derived_data<S>(map: &IndexMap<String, f32>, serializer: S) -> Result<S::Ok, S::Error>
-where
-    S: Serializer,
-{
-    serializer.collect_map(map.iter().map(|(k, val)| (k, OneDecimal(*val))))
-}
-
 /// Output of a single session. Includes the Client and Session data along with the recorded keypresses and times, and the KSF to translate those.
 #[derive(Debug, Serialize, Deserialize, Clone, Default)]
 
 pub struct SessionSummary {
+    // Notes
+    pub notes: String,
     // Client information
     pub client_name: String,
     pub client_id: String,
@@ -59,10 +54,8 @@ pub struct SessionSummary {
     pub frequency_data: IndexMap<Key, u32>,
     #[serde(serialize_with = "serialize_duration_data")]
     pub duration_data: IndexMap<Key, (u32, f32)>,
-    #[serde(serialize_with = "serialize_derived_data")]
-    pub derived_data: IndexMap<String, f32>,
-    // Notes
-    pub notes: String,
+    pub derived_data: IndexMap<String, u32>,
+    pub ksf: Ksf,
     // Session information
     pub session_start_time: String,
     pub assessment: String,
@@ -70,7 +63,6 @@ pub struct SessionSummary {
     pub therapist: String,
     pub data_collector: String,
     pub data_collection_type: DataCollectionType,
-    pub ksf: Ksf,
     pub timeline: Timeline,
 }
 
@@ -147,7 +139,7 @@ impl SessionSummary {
             return Err(anyhow::anyhow!("no files to merge"));
         }
 
-        // Cloned from the first result and all need to match for all files
+        // Cloned from the first result and all MUST to match for all files
         out.client_name = results[0].client_name.clone();
         out.client_id = results[0].client_id.clone();
         out.data_collection_type = results[0].data_collection_type;
@@ -160,7 +152,7 @@ impl SessionSummary {
         out.session_start_time = results[0].session_start_time.clone();
         out.days_since_admission = results[0].days_since_admission;
 
-        // Merge from the files, inherently DONT need to match for all files
+        // Merge from the files DONT need to match for all files
         out.case_manager = results
             .iter()
             .map(|s| &s.case_manager)
@@ -239,6 +231,9 @@ impl SessionSummary {
         if self.condition != other.condition {
             err.push("Conditions do not match");
         }
+        if other.data_collection_type == self.data_collection_type {
+            err.push("Both files have the same data collection type.");
+        }
 
         if err.is_empty() {
             Ok(())
@@ -257,7 +252,7 @@ impl SessionSummary {
 
     pub fn file_name_stem(&self) -> String {
         format!(
-            "{}-{}-{}_S{:>03}-{}", // three digit aligned session number is sufficient for six sessions every working day for about seven months
+            "{}-{}-{}-S{:>03}-{}", // three digit aligned session number is sufficient for six sessions every working day for about seven months
             self.assessment
                 .chars()
                 .filter(|c| !c.is_whitespace()) // remove whitespace from file name
@@ -296,10 +291,15 @@ impl SessionSummary {
         /////////////////////////
         // Resuable Formatting //
         /////////////////////////
+        let percentage = Format::new()
+            .set_num_format("0.0%")
+            .set_align(FormatAlign::Center);
+        let one_decimal = Format::new()
+            .set_num_format("0.0")
+            .set_align(FormatAlign::Center);
         let bold = Format::new().set_bold();
+        let centered = Format::new().set_align(FormatAlign::Center);
         let centered_bold = Format::new().set_align(FormatAlign::Center).set_bold();
-        let percentage = Format::new().set_num_format("0.0%");
-        let one_decimal = Format::new().set_num_format("0.0");
         let centered_underlined = Format::new()
             .set_align(FormatAlign::Center)
             .set_underline(FormatUnderline::Single);
@@ -311,7 +311,7 @@ impl SessionSummary {
         let information = workbook.add_worksheet();
         information.set_name("Information")?;
         information.set_column_width_pixels(column_name_to_number("A"), 90)?;
-        information.set_column_width_pixels(column_name_to_number("B"), 90)?;
+        information.set_column_width_pixels(column_name_to_number("B"), 50)?;
         information.set_column_width_pixels(column_name_to_number("C"), 20)?;
         information.set_column_width_pixels(column_name_to_number("D"), 90)?;
         information.set_column_width_pixels(column_name_to_number("E"), 90)?;
@@ -330,22 +330,18 @@ impl SessionSummary {
 
         information.write_with_format(row, col, "DOA:", &bold)?;
         information.write(row, col + 1, self.days_since_admission)?;
-        row += 1;
+        // row += 1;
 
-        information.write_with_format(row, col, "Location:", &bold)?;
-        information.write(row, col + 1, &self.location)?;
-        row += 1;
+        // information.write_with_format(row, col, "Active Time:", &bold)?;
+        // information.write_with_format(row, col + 1, self.active_time, &one_decimal)?;
+        // row += 1;
 
-        information.write_with_format(row, col, "Active Time:", &bold)?;
-        information.write_with_format(row, col + 1, self.active_time, &one_decimal)?;
-        row += 1;
+        // information.write_with_format(row, col, "Paused Time:", &bold)?;
+        // information.write_with_format(row, col + 1, self.pause_time, &one_decimal)?;
+        // row += 1;
 
-        information.write_with_format(row, col, "Paused Time:", &bold)?;
-        information.write_with_format(row, col + 1, self.pause_time, &one_decimal)?;
-        row += 1;
-
-        information.write_with_format(row, col, "Total Time:", &bold)?;
-        information.write_with_format(row, col + 1, self.total_time, &one_decimal)?;
+        // information.write_with_format(row, col, "Total Time:", &bold)?;
+        // information.write_with_format(row, col + 1, self.total_time, &one_decimal)?;
 
         row = 1;
         col += 3;
@@ -359,15 +355,16 @@ impl SessionSummary {
 
         information.write_with_format(row, col, "Data Type:", &bold)?;
         information.write(row, col + 1, self.data_collection_type.to_string())?;
+        row += 1;
+
+        information.write_with_format(row, col, "Location:", &bold)?;
+        information.write(row, col + 1, &self.location)?;
 
         ///////////////////////
         // Summarize the KSF //
         ///////////////////////
         row = 1;
         col += 3;
-        // information.write_with_format(row, col, "KSF Name:", &bold)?;
-        // information.write(row, col + 1, &self.session_data.chosen_ksf_name)?;
-        row += 2;
 
         information.write_with_format(row, col, "Key", &centered_underlined)?;
         information.write_with_format(row, col + 1, "Description", &centered_underlined)?;
@@ -382,8 +379,11 @@ impl SessionSummary {
             information.write(row, col + 1, desc)?;
             row += 1;
         }
-
-        information.merge_range(1, column_name_to_number("J"), 6, column_name_to_number("L"), "The matching .json file contains more detailed information including a timeline of keypresses. It can be read in Notepad.", &Format::new().set_text_wrap())?;
+        for (name, key_def) in self.ksf.derived.iter() {
+            information.write_with_format(row, col, name, &centered_bold)?;
+            information.write(row, col + 1, key_def.to_string())?;
+            row += 1;
+        }
 
         ////////////////////////////
         // Data Summary Worksheet //
@@ -402,7 +402,18 @@ impl SessionSummary {
         let mins_active = self.active_time / 60.0;
         for (key, count) in self.frequency_data.iter() {
             summary.write_with_format(frow + 1, col, key.symbol_or_name(), &centered_bold)?;
-            summary.write(frow + 2, col, *count)?;
+            summary.write_with_format(frow + 2, col, *count, &centered)?;
+            summary.write_with_format(
+                frow + 3,
+                col,
+                (*count as f32) / mins_active,
+                &one_decimal,
+            )?;
+            col += 1;
+        }
+        for (name, count) in self.derived_data.iter() {
+            summary.write_with_format(frow + 1, col, name, &centered_bold)?;
+            summary.write_with_format(frow + 2, col, *count, &centered)?;
             summary.write_with_format(
                 frow + 3,
                 col,
@@ -427,14 +438,14 @@ impl SessionSummary {
         for (key, (count, duration)) in self.duration_data.iter() {
             summary.write_with_format(d_row + 1, col, key.symbol_or_name(), &centered_bold)?;
             summary.write_with_format(d_row + 2, col, *duration, &one_decimal)?;
-            summary.write(d_row + 3, col, *count)?;
+            summary.write_with_format(d_row + 3, col, *count, &centered)?;
             summary.write_with_format(d_row + 4, col, duration / at, &percentage)?;
             col += 1;
         }
 
         summary.write_with_format(d_row + 1, col, "AT", &centered_bold)?;
         summary.write_with_format(d_row + 2, col, at, &one_decimal)?;
-        summary.write(d_row + 3, col, 1)?;
+        summary.write_with_format(d_row + 3, col, 1, &centered)?;
         summary.write_with_format(d_row + 4, col, 1.0, &percentage)?;
 
         Ok(workbook)

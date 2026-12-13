@@ -1,5 +1,5 @@
 use crate::{
-    data::{Ksf, OneDecimal, derived_key::DerivedKey},
+    data::{Ksf, OneDecimal, derived_key::DerivedFreqKeyDef},
     utils::rounded_f32,
 };
 
@@ -124,7 +124,7 @@ impl Timeline {
     }
 
     /// Summary of the all of the derived keys in the Ksf.
-    pub fn caclulate_derived_data(&self, ksf: &Ksf) -> IndexMap<String, f32> {
+    pub fn caclulate_derived_data(&self, ksf: &Ksf) -> IndexMap<String, u32> {
         let mut map = IndexMap::new();
         for (name, key_def) in ksf.derived.iter() {
             map.insert(name.clone(), self.calculate_derived_key(key_def));
@@ -141,23 +141,18 @@ impl Timeline {
         (total_time, active_time, pause_time)
     }
 
-    /// Calculate information about a derived key. All information is reported as f32 including for Sum, During, and NotDuring keys.
-    pub fn calculate_derived_key(&self, key: &DerivedKey) -> f32 {
+    /// Calculate information about a derived key.
+    pub fn calculate_derived_key(&self, key: &DerivedFreqKeyDef) -> u32 {
         match key {
-            DerivedKey::None => 0.0,
-            DerivedKey::Sum(keys) => {
+            DerivedFreqKeyDef::None => 0,
+            DerivedFreqKeyDef::Sum(keys) => {
                 let mut sum = 0;
                 for k in keys.iter() {
                     sum += self.key_statistics(*k).0;
                 }
-                sum as f32
+                sum
             }
-            DerivedKey::Ratio(key1, key2) => {
-                let numer = self.key_statistics(*key1).0 as f32;
-                let denom = self.key_statistics(*key2).0 as f32;
-                numer / denom
-            }
-            DerivedKey::During(key1, key2) => {
+            DerivedFreqKeyDef::During(key1, key2) => {
                 let mut count = 0;
                 let mut key_on = false;
                 for (k, _) in self.iter() {
@@ -173,9 +168,9 @@ impl Timeline {
                         }
                     }
                 }
-                count as f32
+                count
             }
-            DerivedKey::NotDuring(key1, key2) => {
+            DerivedFreqKeyDef::NotDuring(key1, key2) => {
                 let mut count = 0;
                 let mut key_off = true;
                 for (k, _) in self.iter() {
@@ -191,7 +186,7 @@ impl Timeline {
                         }
                     }
                 }
-                count as f32
+                count
             }
         }
     }
