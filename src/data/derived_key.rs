@@ -77,3 +77,19 @@ impl TryFrom<&str> for DerivedFreqKeyDef {
         Err(anyhow::anyhow!("Not a valid DerivedKey"))
     }
 }
+
+#[derive(Deserialize, Serialize, Default, Debug, Clone, PartialEq, Eq)]
+pub enum DerivedDuraKeyDef {
+    #[default]
+    None,
+    Sum(Vec<Key>),
+    Overlap(Key, Key),
+    NonOverlap(Key, Key),
+}
+
+#[derive(Deserialize, Serialize, Default, Debug, Clone, PartialEq, Eq)]
+pub enum DerivedOtherKeyDef {
+    #[default]
+    None,
+    Latency(Key),
+}

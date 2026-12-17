@@ -136,11 +136,19 @@ impl IoaDataMap {
         Ok(())
     }
 
-    pub fn iter_summaries(
-        &self,
-    ) -> impl Iterator<Item = (&u32, Option<SessionSummary>, Option<SessionSummary>)> {
-        self.iter()
-            .map(|(n, (p, r, _))| (n, p.clone().map(|x| x.0), r.clone().map(|x| x.0)))
+    // pub fn iter_summaries(
+    //     &self,
+    // ) -> impl Iterator<Item = (&u32, Option<SessionSummary>, Option<SessionSummary>)> {
+    //     self.iter()
+    //         .map(|(n, (p, r, _))| (n, p.clone().map(|x| x.0), r.clone().map(|x| x.0)))
+    // }
+
+    pub fn iter_paired_summaries(
+        &mut self,
+    ) -> impl Iterator<Item = (SessionSummary, SessionSummary, &mut IoaData)> {
+        self.iter_mut()
+            .filter(|(_, (p, r, _))| p.is_some() && r.is_some())
+            .map(|(_, (p, r, d))| (p.clone().unwrap().0, r.clone().unwrap().0, d))
     }
 
     pub fn iter_paths(&self) -> impl Iterator<Item = (&u32, Option<PathBuf>, Option<PathBuf>)> {

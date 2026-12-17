@@ -22,11 +22,10 @@ use std::path::{Path, PathBuf};
 
 pub struct IoaPage {
     pub ioa_finished: bool,
+    pub interval_size: f32,
     pub none_val: f32,
     pub select_file_dialog: FileDialog,
     pub select_path: PathBuf,
-    pub save_file_dialog: FileDialog,
-    pub save_path: PathBuf,
     pub data: IoaDataMap,
     pub deleted_row: Option<u32>,
 }
@@ -35,11 +34,10 @@ impl Default for IoaPage {
     fn default() -> Self {
         Self {
             ioa_finished: false,
+            interval_size: 10.0,
             none_val: 1.0,
             select_file_dialog: FileDialog::new(),
             select_path: PathBuf::default(),
-            save_file_dialog: FileDialog::new(),
-            save_path: PathBuf::default(),
             data: IoaDataMap::default(),
             deleted_row: None,
         }
@@ -47,130 +45,131 @@ impl Default for IoaPage {
 }
 
 impl IoaPage {
-    pub fn prepare(&mut self, select_path: PathBuf, save_new_path: PathBuf) {
+    pub fn prepare(&mut self, select_path: PathBuf) {
         *self = Self::default();
         self.select_path = select_path.clone();
         self.select_file_dialog = FileDialog::new()
             .initial_directory(select_path.clone())
             .add_file_filter_extensions("json files", vec!["json"])
             .default_file_filter("json files");
-        self.save_path = save_new_path.clone();
-        self.save_file_dialog = FileDialog::new().initial_directory(save_new_path.clone());
     }
 
     fn interval_ioa(&mut self, sum_data: &mut IoaData) -> Result<()> {
-        for (_, (prim, reli, data)) in self.data.iter_mut() {
-            if let Some((p, _)) = prim
-                && let Some((r, _)) = reli
-            {
-                let max_time = if p.total_time >= r.total_time {
-                    p.total_time
-                } else {
-                    r.total_time
-                };
-                let (freq, dura) = p.ksf.freq_and_dura_keys();
-                for key in freq.chain(dura) {
-                    // 10 Second Interval-by-Interval IOA
-                    let i10 =
-                        exact_interval_agreement(max_time, 10.0, *key, &p.timeline, &r.timeline)
-                            .unwrap_or(self.none_val);
-                    sum_data[key].exact += i10;
-                    data.entry(*key).or_default().exact = i10;
+        for (p, r, data) in self.data.iter_paired_summaries() {
+            let max_time = if p.total_time >= r.total_time {
+                p.total_time
+            } else {
+                r.total_time
+            };
+            let (freq, dura) = p.ksf.freq_and_dura_keys();
+            for key in freq.chain(dura) {
+                // 10 Second Interval-by-Interval IOA
+                let i = exact_interval_agreement(
+                    max_time,
+                    self.interval_size,
+                    *key,
+                    &p.timeline,
+                    &r.timeline,
+                )
+                .unwrap_or(self.none_val);
+                sum_data[key].exact += i;
+                data.entry(*key).or_default().exact = i;
 
-                    let i10 =
-                        partial_interval_agreement(max_time, 10.0, *key, &p.timeline, &r.timeline)
-                            .unwrap_or(self.none_val);
-                    sum_data[key].partial += i10;
-                    data.entry(*key).or_default().partial = i10;
+                let i = partial_interval_agreement(
+                    max_time,
+                    self.interval_size,
+                    *key,
+                    &p.timeline,
+                    &r.timeline,
+                )
+                .unwrap_or(self.none_val);
+                sum_data[key].partial += i;
+                data.entry(*key).or_default().partial = i;
 
-                    let i10 =
-                        total_interval_agreement(max_time, 10.0, *key, &p.timeline, &r.timeline)
-                            .unwrap_or(self.none_val);
-                    sum_data[key].total += i10;
-                    data.entry(*key).or_default().total = i10;
+                let i = total_interval_agreement(
+                    max_time,
+                    self.interval_size,
+                    *key,
+                    &p.timeline,
+                    &r.timeline,
+                )
+                .unwrap_or(self.none_val);
+                sum_data[key].total += i;
+                data.entry(*key).or_default().total = i;
 
-                    let i10 = occurrence_interval_agreement(
-                        max_time,
-                        10.0,
-                        *key,
-                        &p.timeline,
-                        &r.timeline,
-                    )
-                    .unwrap_or(self.none_val);
-                    sum_data[key].occurrence += i10;
-                    data.entry(*key).or_default().occurrence = i10;
+                let i = occurrence_interval_agreement(
+                    max_time,
+                    self.interval_size,
+                    *key,
+                    &p.timeline,
+                    &r.timeline,
+                )
+                .unwrap_or(self.none_val);
+                sum_data[key].occurrence += i;
+                data.entry(*key).or_default().occurrence = i;
 
-                    let i10 = nonoccurrence_interval_agreement(
-                        max_time,
-                        10.0,
-                        *key,
-                        &p.timeline,
-                        &r.timeline,
-                    )
-                    .unwrap_or(self.none_val);
-                    sum_data[key].nonoccurrence += i10;
-                    data.entry(*key).or_default().nonoccurrence = i10;
-                }
+                let i = nonoccurrence_interval_agreement(
+                    max_time,
+                    self.interval_size,
+                    *key,
+                    &p.timeline,
+                    &r.timeline,
+                )
+                .unwrap_or(self.none_val);
+                sum_data[key].nonoccurrence += i;
+                data.entry(*key).or_default().nonoccurrence = i;
             }
         }
         Ok(())
     }
 
     fn frequency_ioa(&mut self, ioa_data: &mut IoaData) -> Result<()> {
-        for (_, (prim, reli, data)) in self.data.iter_mut() {
-            if let Some((p, _)) = prim
-                && let Some((r, _)) = reli
-            {
-                for (key, _desc) in p.ksf.freq.iter() {
-                    // Total Count IOA
-                    let primary_count =
-                        *p.frequency_data
-                            .get(key)
-                            .context("missing primary duration")? as f32; // conversion of u32 to f32 is valid so long as count is below about 16 million, so it is not checked
-                    let reli_count =
-                        *r.frequency_data.get(key).context("missing reli duration")? as f32;
-                    let ratio = ratio_agreement(primary_count, reli_count).unwrap_or(self.none_val);
-                    ioa_data[key].total_count += ratio;
-                    data[key].total_count = ratio;
+        for (p, r, data) in self.data.iter_paired_summaries() {
+            for (key, _desc) in p.ksf.freq.iter() {
+                // Total Count IOA
+                let primary_count =
+                    *p.frequency_data
+                        .get(key)
+                        .context("missing primary duration")? as f32; // conversion of u32 to f32 is valid so long as count is below about 16 million, so it is not checked
+                let reli_count =
+                    *r.frequency_data.get(key).context("missing reli duration")? as f32;
+                let ratio = ratio_agreement(primary_count, reli_count).unwrap_or(self.none_val);
+                ioa_data[key].total_count += ratio;
+                data[key].total_count = ratio;
 
-                    // Set NAN for the duration
-                    ioa_data[key].total_duration += f32::NAN;
-                    data[key].total_duration = f32::NAN;
-                }
+                // Set NAN for the duration
+                ioa_data[key].total_duration += f32::NAN;
+                data[key].total_duration = f32::NAN;
             }
         }
         Ok(())
     }
 
     fn duration_ioa(&mut self, ioa_data: &mut IoaData) -> Result<()> {
-        for (_, (prim, reli, data)) in self.data.iter_mut() {
-            if let Some((p, _)) = prim
-                && let Some((r, _)) = reli
-            {
-                for (key, _desc) in p.ksf.dura.iter() {
-                    // Total Duration IOA
-                    let primary_dur = p
-                        .duration_data
-                        .get(key)
-                        .context("missing primary duration")?
-                        .1;
-                    let reli_dur = r.duration_data.get(key).context("missing reli duration")?.1;
-                    let ratio = ratio_agreement(primary_dur, reli_dur).unwrap_or(self.none_val);
-                    ioa_data[key].total_duration += ratio;
-                    data[key].total_duration = ratio;
+        for (p, r, data) in self.data.iter_paired_summaries() {
+            for (key, _desc) in p.ksf.dura.iter() {
+                // Total Duration IOA
+                let primary_dur = p
+                    .duration_data
+                    .get(key)
+                    .context("missing primary duration")?
+                    .1;
+                let reli_dur = r.duration_data.get(key).context("missing reli duration")?.1;
+                let ratio = ratio_agreement(primary_dur, reli_dur).unwrap_or(self.none_val);
+                ioa_data[key].total_duration += ratio;
+                data[key].total_duration = ratio;
 
-                    // Total Count IOA (onset and offset of duration keys)
-                    let primary_count = p
-                        .duration_data
-                        .get(key)
-                        .context("missing primary duration")?
-                        .0 as f32;
-                    let reli_count =
-                        r.duration_data.get(key).context("missing reli duration")?.0 as f32;
-                    let ratio = ratio_agreement(primary_count, reli_count).unwrap_or(self.none_val);
-                    ioa_data[key].total_count += ratio;
-                    data[key].total_count = ratio;
-                }
+                // Total Count IOA (onset and offset of duration keys)
+                let primary_count = p
+                    .duration_data
+                    .get(key)
+                    .context("missing primary duration")?
+                    .0 as f32;
+                let reli_count =
+                    r.duration_data.get(key).context("missing reli duration")?.0 as f32;
+                let ratio = ratio_agreement(primary_count, reli_count).unwrap_or(self.none_val);
+                ioa_data[key].total_count += ratio;
+                data[key].total_count = ratio;
             }
         }
         Ok(())
@@ -179,10 +178,8 @@ impl IoaPage {
     pub fn calculate_ioa(&mut self, ioa_directory: &PathBuf) -> Result<()> {
         // Determine the KSF to use based on the history of KSFs presented.
         let mut merged_ksf = Ksf::default();
-        for (_, entry, _) in self.data.iter_summaries() {
-            if let Some(summary) = entry {
-                merged_ksf.merge(&summary.ksf)
-            }
+        for (p, _, _) in self.data.iter_paired_summaries() {
+            merged_ksf.merge(&p.ksf)
         }
 
         let mut sum_data = IoaData::from_ksf(&merged_ksf);
@@ -198,10 +195,6 @@ impl IoaPage {
             .to_string();
 
         save_excel_workbook(&sum_data, &path, &merged_ksf, &self.data)?;
-
-        // let mut writer = BufWriter::new(File::create(&format!("{}.txt", path))?);
-        // writer.write_all(sum_data.to_json()?.as_bytes())?;
-        // writer.flush()?;
 
         Ok(())
     }
@@ -223,20 +216,11 @@ impl DataPro {
     pub fn view_ioa(&mut self, ui: &mut Ui) {
         self.ioa_page.select_file_dialog.update(ui.ctx());
         if let Some(pathbuf) = self.ioa_page.select_file_dialog.take_picked() {
-            self.ioa_page
-                .prepare(pathbuf, self.ioa_page.save_path.clone());
+            self.ioa_page.prepare(pathbuf);
         }
 
-        self.ioa_page.save_file_dialog.update(ui.ctx());
-        if let Some(pathbuf) = self.ioa_page.save_file_dialog.take_picked() {
-            self.ioa_page
-                .prepare(self.ioa_page.select_path.clone(), pathbuf);
-        }
         if let Some(bufs) = self.ioa_page.select_file_dialog.take_picked_multiple() {
-            self.ioa_page.prepare(
-                self.path_to_session_records_dir(),
-                self.path_to_ioa_data_dir(),
-            );
+            self.ioa_page.prepare(self.path_to_session_records_dir());
             // Simultaneously parse and filter the input files.
             for buf in bufs {
                 match SessionSummary::from_json_file(buf.as_path()) {

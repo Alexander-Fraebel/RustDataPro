@@ -446,8 +446,7 @@ impl DataPro {
         self.edit_assessments
             .prepare(&self.data, default_dir.clone());
         self.edit_ksfs.prepare(&self.data, default_dir.clone());
-        self.ioa_page
-            .prepare(default_dir.clone(), default_dir.clone());
+        self.ioa_page.prepare(default_dir.clone());
         self.collate
             .prepare(default_dir.clone(), default_dir.clone());
         self.merger.prepare(default_dir.clone());
@@ -556,10 +555,7 @@ impl DataPro {
                     }
                 }
 
-                self.ioa_page.prepare(
-                    self.path_to_session_records_dir(),
-                    self.path_to_ioa_data_dir(),
-                );
+                self.ioa_page.prepare(self.path_to_session_records_dir());
 
                 if cfg!(debug_assertions) {
                     self.data.session.data_collector = String::from("EXAMPLE");
