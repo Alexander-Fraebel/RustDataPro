@@ -1,5 +1,5 @@
 use crate::{
-    data::{IoaData, IoaDataMap, Ksf},
+    data::{IoaData, IoaDataMap, Ksf, abstract_key::AbstractKey},
     examine_files::ioa::quick_file_name,
 };
 use anyhow::Result;
@@ -54,15 +54,11 @@ pub fn save_excel_workbook(
 
     let mut col = 1;
     let mut row = 1;
-    for (k, _) in ioa_data.iter() {
+    for (k, _) in ioa_data.iter().filter(|k| k.0.is_single()) {
         key_data.write_with_format(
             0,
             col,
-            format!(
-                "{}: {}",
-                k.symbol_or_name(),
-                map.get(k).unwrap_or(&String::from("UNKNOWN"))
-            ),
+            format!("{}: {}", k, map.get(k).unwrap_or(&String::from("UNKNOWN"))),
             &centered_bold,
         )?;
         col += 1;
@@ -72,8 +68,8 @@ pub fn save_excel_workbook(
         row,
         "Exact Interval",
         ioa_data
-            .iter()
-            .map(|interval| (&interval.0, &interval.1.exact)),
+            .iter_raw()
+            .map(|interval| (interval.0, &interval.1.exact)),
     )?;
     row += 1;
     write_excel_line(
@@ -81,7 +77,7 @@ pub fn save_excel_workbook(
         row,
         "Partial Interval",
         ioa_data
-            .iter()
+            .iter_raw()
             .map(|interval| (interval.0, &interval.1.partial)),
     )?;
     row += 1;
@@ -90,7 +86,7 @@ pub fn save_excel_workbook(
         row,
         "Total Interval",
         ioa_data
-            .iter()
+            .iter_raw()
             .map(|interval| (interval.0, &interval.1.total)),
     )?;
     row += 1;
@@ -99,7 +95,7 @@ pub fn save_excel_workbook(
         row,
         "Occurrence Interval",
         ioa_data
-            .iter()
+            .iter_raw()
             .map(|interval| (interval.0, &interval.1.occurrence)),
     )?;
     row += 1;
@@ -108,7 +104,7 @@ pub fn save_excel_workbook(
         row,
         "Nonoccurrence Interval",
         ioa_data
-            .iter()
+            .iter_raw()
             .map(|interval| (interval.0, &interval.1.nonoccurrence)),
     )?;
     row += 1;
@@ -117,7 +113,7 @@ pub fn save_excel_workbook(
         row,
         "Ratio of Counts",
         ioa_data
-            .iter()
+            .iter_raw()
             .map(|interval| (interval.0, &interval.1.total_count)),
     )?;
     row += 1;
@@ -126,7 +122,7 @@ pub fn save_excel_workbook(
         row,
         "Ratio of Durations",
         ioa_data
-            .iter()
+            .iter_raw()
             .map(|interval| (interval.0, &interval.1.total_duration)),
     )?;
 
@@ -142,7 +138,7 @@ pub fn save_excel_workbook(
 
     let mut col = 1;
     let mut row;
-    for (k, _) in ioa_data.iter() {
+    for (k, _) in ioa_data.iter_raw() {
         row = 0;
         session_breakdown.merge_range(
             row,
@@ -152,7 +148,8 @@ pub fn save_excel_workbook(
             &format!(
                 "{}: {}",
                 k.symbol_or_name(),
-                map.get(k).unwrap_or(&String::from("UNKNOWN")),
+                map.get(&AbstractKey::Single(*k))
+                    .unwrap_or(&String::from("UNKNOWN")),
             ),
             &centered_bold,
         )?;

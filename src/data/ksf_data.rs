@@ -8,7 +8,7 @@ use std::{
     path::Path,
 };
 
-use crate::data::derived_key::AbstractKey;
+use crate::data::abstract_key::AbstractKey;
 
 /// KSFs can use only Alphanumeric keys
 pub const ALLOWED_KSF_KEYS: [Key; 36] = [
@@ -91,15 +91,36 @@ impl Ksf {
         self.freq.iter().map(|(k, _)| k)
     }
 
+    /// Just the Single keys.
+    pub fn single_freq(&self) -> impl Iterator<Item = (&AbstractKey, &String)> {
+        self.freq.iter().filter(|(k, _)| k.is_single())
+    }
+
+    /// Just the key contained in each Single variant.
+    pub fn raw_freq_keys(&self) -> impl Iterator<Item = &Key> {
+        self.freq.iter().filter_map(|(k, _)| match k {
+            AbstractKey::Single(key) => Some(key),
+            _ => None,
+        })
+    }
+
     /// Iterator over duration keys.
     pub fn dura_keys(&self) -> impl Iterator<Item = &AbstractKey> {
         self.dura.iter().map(|(k, _)| k)
     }
 
-    // /// Iterator over derived keys.
-    // pub fn derived_keys(&self) -> impl Iterator<Item = &String> {
-    //     self.derived.iter().map(|(k, _)| k)
-    // }
+    /// Just the key contained in each Single variant.
+    pub fn raw_dura_keys(&self) -> impl Iterator<Item = &Key> {
+        self.dura.iter().filter_map(|(k, _)| match k {
+            AbstractKey::Single(key) => Some(key),
+            _ => None,
+        })
+    }
+
+    /// Just the Single keys.
+    pub fn single_dura(&self) -> impl Iterator<Item = (&AbstractKey, &String)> {
+        self.dura.iter().filter(|(k, _)| k.is_single())
+    }
 
     /// Create a single IndexMap by cloning the contents of the Ksf. Assumes all keys are unique.
     pub fn create_map(&self) -> IndexMap<AbstractKey, String> {
@@ -157,26 +178,11 @@ impl Ksf {
         out
     }
 
-    // pub fn pretty_print_derived(&self) -> String {
-    //     let mut out = String::new();
-    //     out.push_str("Derived\n");
-    //     out.push_str(
-    //         &self
-    //             .derived
-    //             .iter()
-    //             .map(|(n, d)| format!("  {n} = {d}"))
-    //             .join("\n"),
-    //     );
-    //     out
-    // }
-
     pub fn pretty_print_all(&self) -> String {
         let mut out = String::new();
         out.push_str(&self.pretty_print_freq());
         out.push('\n');
         out.push_str(&self.pretty_print_dura());
-        // out.push('\n');
-        // out.push_str(&self.pretty_print_derived());
         out
     }
 
@@ -194,40 +200,32 @@ impl Ksf {
                 .and_modify(|s| *s = desc.clone())
                 .or_insert(desc.clone());
         }
-        // for (name, desc) in &other.derived {
-        //     self.derived
-        //         .entry(name.clone())
-        //         .and_modify(|s| *s = desc.clone())
-        //         .or_insert(desc.clone());
-        // }
     }
 
     pub fn example() -> Ksf {
-        serde_json::from_str(&super::expand_num_names(
-            r#"{
-                "frequency": {
-                    "A": "Aggression",
-                    "D": "Disruption",
-                    "S": "SIB",
-                    "I": "Instruction",
-                    "C": "Cooperation",
-                    "M": "Mand",
-                    "L": "Elope",
-                    "V": "Neg Voc",
-                    "Z": "Inapp Voc",
-                    "F": "Ind FCR",
-                    "G": "Prompt FCR",
-                    "H": "Inacc FCR"
-                },
-                "duration": {
-                    "K": "Toy Engage",
-                    "4": "Sr+",
-                    "5": "Sdelta",
-                    "J": "Stereotypy"
-                }
-            }"#,
-        ))
-        .unwrap()
+        let mut k = Ksf::default();
+        for (def, name) in [
+            ("A", "Aggression"),
+            ("D", "Disruption"),
+            ("S", "SIB"),
+            ("A+D+S", "CDB"),
+            ("M", "Mand"),
+        ] {
+            k.freq
+                .insert(AbstractKey::try_from(def).unwrap(), String::from(name));
+        }
+
+        for (def, name) in [
+            ("K", "Toy Engage"),
+            ("4", "Sr+"),
+            ("5", "Sdelta"),
+            ("J", "Stereotypy"),
+        ] {
+            k.dura
+                .insert(AbstractKey::try_from(def).unwrap(), String::from(name));
+        }
+
+        k
     }
 
     crate::to_and_from_json!(self, "Ksf");

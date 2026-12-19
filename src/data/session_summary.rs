@@ -1,5 +1,5 @@
 use crate::data::OneDecimal;
-use crate::data::derived_key::AbstractKey;
+use crate::data::abstract_key::AbstractKey;
 use crate::data::{
     ClientAndSessionInfo, DataCollectionType, KSF_REGEX, Ksf, SessionInfo, TEMP_TIMELINE,
     serialize_one_decimal, timeline::Timeline,

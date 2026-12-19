@@ -8,7 +8,7 @@ use crate::{
     quick_error,
     utils::{text_colors::warning_text, ui_elements::DataProUiElements},
 };
-use anyhow::Result;
+use anyhow::{Context, Result};
 use chrono::Local;
 use egui::{Color32, RichText};
 use rand::RngExt;
@@ -79,7 +79,7 @@ impl CreateClient {
             }
         }
 
-        // Create a template KSF file
+        // Create a template KSFs file
         let mut writer = File::create_new(Path::new(&client_path.join(KSF_FILE_NAME)))?;
         writer.write_all(ksf.as_bytes())?;
         writer.flush()?;

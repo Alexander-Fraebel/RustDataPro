@@ -1,16 +1,15 @@
 use crate::{
     app::DataPro,
-    data::{Ksf, SessionSummary},
+    data::{abstract_key::AbstractKey, Ksf, SessionSummary},
     quick_error,
     utils::{ui_elements::DataProUiElements, windows_error_dialog},
 };
-use anyhow::{Context, Result, anyhow};
+use anyhow::{anyhow, Context, Result};
 use egui::{Key, RichText, Ui};
 use egui_file_dialog::FileDialog;
 use indexmap::IndexMap;
 use itertools::Itertools;
 use rust_xlsxwriter::{
-    Color, Format, FormatAlign, Formula,
     chart::{
         Chart, ChartBorder, ChartFormat, ChartLegendPosition, ChartLine, ChartMarker,
         ChartMarkerType, ChartSolidFill,
@@ -18,6 +17,7 @@ use rust_xlsxwriter::{
     utility::column_number_to_name,
     workbook::Workbook,
     worksheet::Worksheet,
+    Color, Format, FormatAlign, Formula,
 };
 use std::path::PathBuf;
 
@@ -73,7 +73,7 @@ fn data_heading(
 pub struct CollatePage {
     pub data: Vec<(SessionSummary, PathBuf)>,
     pub ksf: Option<Ksf>,
-    pub keys_selector: IndexMap<Key, bool>,
+    // pub keys_selector: IndexMap<Key, bool>,
     pub select_file_dialog: FileDialog,
     pub select_path: PathBuf,
     pub save_file_dialog: FileDialog,
@@ -113,7 +113,7 @@ impl CollatePage {
 
         let ksf = &first_item.ksf;
         let key_descriptions = ksf.create_map();
-        let mut key_columns: IndexMap<&'static str, u16> = IndexMap::new();
+        let mut key_columns: IndexMap<String, u16> = IndexMap::new();
         let normalized_offset = (ksf.freq.len() + ksf.dura.len() + 3) as u16;
 
         // Cell formatting to use
@@ -155,19 +155,26 @@ impl CollatePage {
         // Create the headings for the freq and dura keys
         let start_freq = col;
         for key in ksf.freq_keys() {
-            data_heading(
-                data_page,
-                col,
-                key_descriptions
-                    .get(key)
-                    .expect("frequency key not found while creating heading"),
-                key.symbol_or_name(),
-                &name_format_f,
-                &color_f,
-                30,
-                "0",
-            )?;
-            key_columns.insert(key.symbol_or_name(), col);
+            match key {
+                AbstractKey::Single(k) => {
+                    data_heading(
+                        data_page,
+                        col,
+                        key_descriptions
+                            .get(key)
+                            .expect("frequency key not found while creating heading"),
+                        k.symbol_or_name(),
+                        &name_format_f,
+                        &color_f,
+                        30,
+                        "0",
+                    )?;
+                }
+                AbstractKey::Sum(items) => todo!(),
+                AbstractKey::During(key, key1) => todo!(),
+                AbstractKey::NotDuring(key, key1) => todo!(),
+            }
+            key_columns.insert(key.to_string(), col);
             col += 1;
         }
         data_page.merge_range(
@@ -180,19 +187,37 @@ impl CollatePage {
         )?;
         let start_dura = col;
         for key in ksf.dura_keys() {
-            data_heading(
+            match key {
+                AbstractKey::Single(k) => {
+                    data_heading(
+                        data_page,
+                        col,
+                        key_descriptions
+                            .get(key)
+                            .expect("frequency key not found while creating heading"),
+                        k.symbol_or_name(),
+                        &name_format_f,
+                        &color_f,
+                        30,
+                        "0",
+                    )?;
+                }
+                _ => {
+                                data_heading(
                 data_page,
                 col,
+                "",
                 key_descriptions
-                    .get(key)
-                    .expect("duration key not found while creating heading"),
-                key.symbol_or_name(),
+                            .get(key)
+                            .expect("frequency key not found while creating heading"),
                 &name_format_d,
                 &color_d,
                 50,
                 "0.0",
             )?;
-            key_columns.insert(key.symbol_or_name(), col);
+                }
+            }
+            key_columns.insert(key.to_string(), col);
             col += 1;
         }
         // Include Active Time headings
@@ -207,7 +232,7 @@ impl CollatePage {
                 50,
                 "0.0",
             )?;
-            key_columns.insert(time, col);
+            key_columns.insert(time.to_string(), col);
             col += 1;
         }
         data_page.merge_range(
@@ -279,11 +304,11 @@ impl CollatePage {
 
             let (freq, dura) = self.ksf.as_ref().unwrap().freq_and_dura_keys();
             for key in freq {
-                if key_columns.contains_key(key.symbol_or_name()) {
+                if key_columns.contains_key(&key.to_string()) {
                     if !result.ksf.freq.iter().map(|(k, _)| k).contains(key) {
                         return Err(anyhow!(
                             "the frequency key {} is not in the KSF for file {}",
-                            key.symbol_or_name(),
+                            key,
                             buf.as_os_str().to_string_lossy()
                         ));
                     } else {
@@ -294,11 +319,11 @@ impl CollatePage {
                 }
             }
             for key in dura {
-                if key_columns.contains_key(key.symbol_or_name()) {
+                if key_columns.contains_key(&key.to_string()) {
                     if !result.ksf.dura.iter().map(|(k, _)| k).contains(key) {
                         return Err(anyhow!(
                             "the duration key {} is not in the KSF for file {}",
-                            key.symbol_or_name(),
+                            key,
                             buf.as_os_str().to_string_lossy()
                         ));
                     } else {
@@ -346,17 +371,17 @@ impl CollatePage {
             // Populate the rate information
             let (freq, dura) = self.ksf.as_ref().unwrap().freq_and_dura_keys();
             for key in freq {
-                if key_columns.contains_key(key.symbol_or_name()) {
+                if key_columns.contains_key(&key.to_string()) {
                     if !result.ksf.freq.iter().map(|(k, _)| k).contains(key) {
                         return Err(anyhow!(
                             "the frequency key {} is not in the KSF for file {}",
-                            key.symbol_or_name(),
+                            key,
                             buf.as_os_str().to_string_lossy()
                         ));
                     } else {
                         let rpm = Formula::new(format!(
                             "={}{}/{}{}",
-                            column_number_to_name(*key_columns.get(key.symbol_or_name()).unwrap()),
+                            column_number_to_name(*key_columns.get(&key.to_string()).unwrap()),
                             row + 1, // have to add one because excel numbers start at 1
                             column_number_to_name(
                                 *key_columns
@@ -371,17 +396,17 @@ impl CollatePage {
                 }
             }
             for key in dura {
-                if key_columns.contains_key(key.symbol_or_name()) {
+                if key_columns.contains_key(&key.to_string()) {
                     if !result.ksf.dura.iter().map(|(k, _)| k).contains(key) {
                         return Err(anyhow!(
                             "the duration key {} is not in the KSF for file {}",
-                            key.symbol_or_name(),
+                            key,
                             buf.as_os_str().to_string_lossy()
                         ));
                     } else {
                         let ratio = Formula::new(format!(
                             "={}{}/{}{}",
-                            column_number_to_name(*key_columns.get(key.symbol_or_name()).unwrap()),
+                            column_number_to_name(*key_columns.get(&key.to_string()).unwrap()),
                             row + 1, // have to add one because excel numbers start at 1
                             column_number_to_name(
                                 *key_columns
@@ -398,161 +423,161 @@ impl CollatePage {
             row += 1;
         }
 
-        if self.keys_selector.iter().filter(|(_, b)| **b).count() != 0 {
-            let marker_types = [
-                ChartMarkerType::Circle,
-                ChartMarkerType::Square,
-                ChartMarkerType::Triangle,
-            ];
-            let fill_colors = ["#FFFFFF", "#000000", "#808080"];
-            let border_colors = ["#000000", "#000000", "#000000"];
-            let marker_size = [7, 7, 8];
+        // if self.keys_selector.iter().filter(|(_, b)| **b).count() != 0 {
+        //     let marker_types = [
+        //         ChartMarkerType::Circle,
+        //         ChartMarkerType::Square,
+        //         ChartMarkerType::Triangle,
+        //     ];
+        //     let fill_colors = ["#FFFFFF", "#000000", "#808080"];
+        //     let border_colors = ["#000000", "#000000", "#000000"];
+        //     let marker_size = [7, 7, 8];
 
-            let f_graph_keys: Vec<(&str, &String)> = self
-                .keys_selector
-                .iter()
-                .filter(|(k, b)| **b && ksf.is_freq(k))
-                .map(|(k, _)| {
-                    (
-                        k.symbol_or_name(),
-                        key_descriptions
-                            .get(k)
-                            .expect("key description missing while creating frequency graph"),
-                    )
-                })
-                .collect();
+        //     let f_graph_keys: Vec<(&str, &String)> = self
+        //         .keys_selector
+        //         .iter()
+        //         .filter(|(k, b)| **b && ksf.is_freq(k))
+        //         .map(|(k, _)| {
+        //             (
+        //                 k.symbol_or_name(),
+        //                 key_descriptions
+        //                     .get(k)
+        //                     .expect("key description missing while creating frequency graph"),
+        //             )
+        //         })
+        //         .collect();
 
-            // Frequency graph
-            if !f_graph_keys.is_empty() {
-                let fchart = workbook.add_chartsheet();
-                fchart.set_name("Freq Graph")?;
-                fchart.set_tab_color(ORANGE_ACCENT);
+        //     // Frequency graph
+        //     if !f_graph_keys.is_empty() {
+        //         let fchart = workbook.add_chartsheet();
+        //         fchart.set_name("Freq Graph")?;
+        //         fchart.set_tab_color(ORANGE_ACCENT);
 
-                let mut flines = Chart::new_line();
-                flines
-                    .y_axis()
-                    .set_name("Rate (Per Minute)")
-                    .set_major_gridlines(false);
-                flines.x_axis().set_name("Session Number");
-                flines
-                    .legend()
-                    .set_overlay(true)
-                    .set_position(ChartLegendPosition::TopRight);
-                for (i, (selected_key, desc)) in f_graph_keys.into_iter().enumerate() {
-                    if let Some(col) = key_columns.get(selected_key) {
-                        let offset_col = col + normalized_offset;
-                        flines
-                            .add_series()
-                            .set_name(desc)
-                            .set_categories(("Data", FIRST_DATA_ROW, 1, 10000, 1))
-                            .set_values((
-                                "Data",
-                                FIRST_DATA_ROW,
-                                offset_col,
-                                last_data_row,
-                                offset_col,
-                            ))
-                            .set_format(
-                                ChartFormat::new().set_line(
-                                    &ChartLine::new().set_color("#000000").set_width(1.5),
-                                ),
-                            )
-                            .set_marker(
-                                ChartMarker::new()
-                                    .set_type(marker_types[i % 3])
-                                    .set_size(marker_size[i % 3])
-                                    .set_format(
-                                        ChartFormat::new()
-                                            .set_solid_fill(
-                                                ChartSolidFill::new()
-                                                    .set_color(fill_colors[(i / 3) % 3]),
-                                            )
-                                            .set_border(
-                                                ChartBorder::new()
-                                                    .set_color(border_colors[(i / 3) % 3]),
-                                            ),
-                                    ),
-                            );
-                    }
-                }
-                flines.title().set_name("Frequency");
-                fchart.insert_chart(0, 0, &flines)?;
-            }
+        //         let mut flines = Chart::new_line();
+        //         flines
+        //             .y_axis()
+        //             .set_name("Rate (Per Minute)")
+        //             .set_major_gridlines(false);
+        //         flines.x_axis().set_name("Session Number");
+        //         flines
+        //             .legend()
+        //             .set_overlay(true)
+        //             .set_position(ChartLegendPosition::TopRight);
+        //         for (i, (selected_key, desc)) in f_graph_keys.into_iter().enumerate() {
+        //             if let Some(col) = key_columns.get(selected_key) {
+        //                 let offset_col = col + normalized_offset;
+        //                 flines
+        //                     .add_series()
+        //                     .set_name(desc)
+        //                     .set_categories(("Data", FIRST_DATA_ROW, 1, 10000, 1))
+        //                     .set_values((
+        //                         "Data",
+        //                         FIRST_DATA_ROW,
+        //                         offset_col,
+        //                         last_data_row,
+        //                         offset_col,
+        //                     ))
+        //                     .set_format(
+        //                         ChartFormat::new().set_line(
+        //                             &ChartLine::new().set_color("#000000").set_width(1.5),
+        //                         ),
+        //                     )
+        //                     .set_marker(
+        //                         ChartMarker::new()
+        //                             .set_type(marker_types[i % 3])
+        //                             .set_size(marker_size[i % 3])
+        //                             .set_format(
+        //                                 ChartFormat::new()
+        //                                     .set_solid_fill(
+        //                                         ChartSolidFill::new()
+        //                                             .set_color(fill_colors[(i / 3) % 3]),
+        //                                     )
+        //                                     .set_border(
+        //                                         ChartBorder::new()
+        //                                             .set_color(border_colors[(i / 3) % 3]),
+        //                                     ),
+        //                             ),
+        //                     );
+        //             }
+        //         }
+        //         flines.title().set_name("Frequency");
+        //         fchart.insert_chart(0, 0, &flines)?;
+        //     }
 
-            let d_graph_keys: Vec<(&str, &String)> = self
-                .keys_selector
-                .iter()
-                .filter(|(k, b)| **b && ksf.is_dura(k))
-                .map(|(k, _)| {
-                    (
-                        k.symbol_or_name(),
-                        key_descriptions
-                            .get(k)
-                            .expect("key description missing while creating duration graph"),
-                    )
-                })
-                .collect();
+        //     let d_graph_keys: Vec<(&str, &String)> = self
+        //         .keys_selector
+        //         .iter()
+        //         .filter(|(k, b)| **b && ksf.is_dura(k))
+        //         .map(|(k, _)| {
+        //             (
+        //                 k.symbol_or_name(),
+        //                 key_descriptions
+        //                     .get(k)
+        //                     .expect("key description missing while creating duration graph"),
+        //             )
+        //         })
+        //         .collect();
 
-            // Duration graph
-            if !d_graph_keys.is_empty() {
-                let dchart = workbook.add_chartsheet();
-                dchart.set_name("Dura Graph")?;
-                dchart.set_tab_color(BLUE_ACCENT);
+        //     // Duration graph
+        //     if !d_graph_keys.is_empty() {
+        //         let dchart = workbook.add_chartsheet();
+        //         dchart.set_name("Dura Graph")?;
+        //         dchart.set_tab_color(BLUE_ACCENT);
 
-                let mut dlines = Chart::new_line();
-                dlines
-                    .y_axis()
-                    .set_min(0.0)
-                    .set_max(1.0)
-                    .set_num_format("0%")
-                    .set_name("Percent of Session")
-                    .set_major_gridlines(false);
-                dlines.x_axis().set_name("Session Number");
-                dlines
-                    .legend()
-                    .set_overlay(true)
-                    .set_position(ChartLegendPosition::TopRight);
-                for (i, (selected_key, desc)) in d_graph_keys.into_iter().enumerate() {
-                    if let Some(col) = key_columns.get(selected_key) {
-                        let offset_col = col + normalized_offset;
-                        dlines
-                            .add_series()
-                            .set_name(desc)
-                            .set_categories(("Data", FIRST_DATA_ROW, 1, 10000, 1))
-                            .set_values((
-                                "Data",
-                                FIRST_DATA_ROW,
-                                offset_col,
-                                last_data_row,
-                                offset_col,
-                            ))
-                            .set_format(
-                                ChartFormat::new().set_line(
-                                    &ChartLine::new().set_color("#000000").set_width(1.5),
-                                ),
-                            )
-                            .set_marker(
-                                ChartMarker::new()
-                                    .set_type(marker_types[i % 3])
-                                    .set_size(marker_size[i % 3])
-                                    .set_format(
-                                        ChartFormat::new()
-                                            .set_solid_fill(
-                                                ChartSolidFill::new()
-                                                    .set_color(fill_colors[(i / 3) % 3]),
-                                            )
-                                            .set_border(
-                                                ChartBorder::new()
-                                                    .set_color(border_colors[(i / 3) % 3]),
-                                            ),
-                                    ),
-                            );
-                    }
-                }
-                dlines.title().set_name("Duration");
-                dchart.insert_chart(0, 0, &dlines)?;
-            }
-        }
+        //         let mut dlines = Chart::new_line();
+        //         dlines
+        //             .y_axis()
+        //             .set_min(0.0)
+        //             .set_max(1.0)
+        //             .set_num_format("0%")
+        //             .set_name("Percent of Session")
+        //             .set_major_gridlines(false);
+        //         dlines.x_axis().set_name("Session Number");
+        //         dlines
+        //             .legend()
+        //             .set_overlay(true)
+        //             .set_position(ChartLegendPosition::TopRight);
+        //         for (i, (selected_key, desc)) in d_graph_keys.into_iter().enumerate() {
+        //             if let Some(col) = key_columns.get(selected_key) {
+        //                 let offset_col = col + normalized_offset;
+        //                 dlines
+        //                     .add_series()
+        //                     .set_name(desc)
+        //                     .set_categories(("Data", FIRST_DATA_ROW, 1, 10000, 1))
+        //                     .set_values((
+        //                         "Data",
+        //                         FIRST_DATA_ROW,
+        //                         offset_col,
+        //                         last_data_row,
+        //                         offset_col,
+        //                     ))
+        //                     .set_format(
+        //                         ChartFormat::new().set_line(
+        //                             &ChartLine::new().set_color("#000000").set_width(1.5),
+        //                         ),
+        //                     )
+        //                     .set_marker(
+        //                         ChartMarker::new()
+        //                             .set_type(marker_types[i % 3])
+        //                             .set_size(marker_size[i % 3])
+        //                             .set_format(
+        //                                 ChartFormat::new()
+        //                                     .set_solid_fill(
+        //                                         ChartSolidFill::new()
+        //                                             .set_color(fill_colors[(i / 3) % 3]),
+        //                                     )
+        //                                     .set_border(
+        //                                         ChartBorder::new()
+        //                                             .set_color(border_colors[(i / 3) % 3]),
+        //                                     ),
+        //                             ),
+        //                     );
+        //             }
+        //         }
+        //         dlines.title().set_name("Duration");
+        //         dchart.insert_chart(0, 0, &dlines)?;
+        //     }
+        // }
 
         Ok(workbook)
     }
@@ -568,10 +593,9 @@ impl CollatePage {
         if let Some(pathbuf) = self.save_file_dialog.take_picked() {
             match self.collate_data() {
                 Ok(mut wkbk) => {
-                    quick_error!(
-                        wkbk.save(pathbuf)
-                            .context("error saving collated data file")
-                    )
+                    quick_error!(wkbk
+                        .save(pathbuf)
+                        .context("error saving collated data file"))
                 }
                 Err(e) => windows_error_dialog(e),
             }
@@ -581,7 +605,7 @@ impl CollatePage {
             // Clear everything
             self.ksf = None;
             self.data.clear();
-            self.keys_selector.clear();
+            // self.keys_selector.clear();
 
             // Load the selected files if possible
             for buf in pathbufs {
@@ -593,13 +617,13 @@ impl CollatePage {
 
             // If at least one file was loaded then set up everything the page needs.
             if let Some(first_item) = self.data.first() {
-                let ksf = &first_item.0.ksf;
-                for key in ksf.freq_keys() {
-                    self.keys_selector.insert(*key, false);
-                }
-                for key in ksf.dura_keys() {
-                    self.keys_selector.insert(*key, false);
-                }
+                // let ksf = &first_item.0.ksf;
+                // for key in ksf.freq_keys() {
+                //     self.keys_selector.insert(*key, false);
+                // }
+                // for key in ksf.dura_keys() {
+                //     self.keys_selector.insert(*key, false);
+                // }
 
                 self.ksf = Some(first_item.0.ksf.clone());
 

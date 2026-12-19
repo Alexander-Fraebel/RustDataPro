@@ -1,5 +1,6 @@
-use crate::data::{DataCollectionType, Ksf, SessionSummary, derived_key::AbstractKey};
+use crate::data::{DataCollectionType, Ksf, SessionSummary, abstract_key::AbstractKey};
 use anyhow::{Context, Result};
+use egui::Key;
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -75,6 +76,13 @@ impl IoaData {
         }
     }
 
+    pub fn iter_raw(&self) -> impl Iterator<Item = (&Key, &IoaValues)> {
+        self.iter().filter_map(|(k, v)| match k {
+            AbstractKey::Single(key) => Some((key, v)),
+            _ => None,
+        })
+    }
+
     crate::to_and_from_json!(self, "IoaData");
 }
 
@@ -135,13 +143,6 @@ impl IoaDataMap {
         }
         Ok(())
     }
-
-    // pub fn iter_summaries(
-    //     &self,
-    // ) -> impl Iterator<Item = (&u32, Option<SessionSummary>, Option<SessionSummary>)> {
-    //     self.iter()
-    //         .map(|(n, (p, r, _))| (n, p.clone().map(|x| x.0), r.clone().map(|x| x.0)))
-    // }
 
     pub fn iter_paired_summaries(
         &mut self,

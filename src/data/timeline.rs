@@ -13,7 +13,7 @@ use std::{
     path::Path,
 };
 
-use super::derived_key::AbstractKey;
+use super::abstract_key::AbstractKey;
 
 fn serialize_timeline<S>(items: &[(Key, f32)], serializer: S) -> Result<S::Ok, S::Error>
 where

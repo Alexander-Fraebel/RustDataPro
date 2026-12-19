@@ -1,6 +1,6 @@
 use crate::{
     app::DataPro,
-    data::{IoaData, IoaDataMap, Ksf, SessionSummary},
+    data::{IoaData, IoaDataMap, Ksf, SessionSummary, abstract_key::AbstractKey},
     examine_files::ioa::{
         calculations::{
             exact_interval_agreement, nonoccurrence_interval_agreement,
@@ -62,7 +62,16 @@ impl IoaPage {
                 r.total_time
             };
             let (freq, dura) = p.ksf.freq_and_dura_keys();
-            for key in freq.chain(dura) {
+            for key in freq
+                .filter_map(|k| match k {
+                    AbstractKey::Single(key) => Some(key),
+                    _ => None,
+                })
+                .chain(dura.filter_map(|k| match k {
+                    AbstractKey::Single(key) => Some(key),
+                    _ => None,
+                }))
+            {
                 // 10 Second Interval-by-Interval IOA
                 let i = exact_interval_agreement(
                     max_time,
@@ -72,8 +81,10 @@ impl IoaPage {
                     &r.timeline,
                 )
                 .unwrap_or(self.none_val);
-                sum_data[key].exact += i;
-                data.entry(*key).or_default().exact = i;
+                sum_data[&AbstractKey::Single(key.clone())].exact += i;
+                data.entry(AbstractKey::Single(key.clone()))
+                    .or_default()
+                    .exact = i;
 
                 let i = partial_interval_agreement(
                     max_time,
@@ -83,8 +94,10 @@ impl IoaPage {
                     &r.timeline,
                 )
                 .unwrap_or(self.none_val);
-                sum_data[key].partial += i;
-                data.entry(*key).or_default().partial = i;
+                sum_data[&AbstractKey::Single(key.clone())].partial += i;
+                data.entry(AbstractKey::Single(key.clone()))
+                    .or_default()
+                    .partial = i;
 
                 let i = total_interval_agreement(
                     max_time,
@@ -94,8 +107,10 @@ impl IoaPage {
                     &r.timeline,
                 )
                 .unwrap_or(self.none_val);
-                sum_data[key].total += i;
-                data.entry(*key).or_default().total = i;
+                sum_data[&AbstractKey::Single(key.clone())].total += i;
+                data.entry(AbstractKey::Single(key.clone()))
+                    .or_default()
+                    .total = i;
 
                 let i = occurrence_interval_agreement(
                     max_time,
@@ -105,8 +120,10 @@ impl IoaPage {
                     &r.timeline,
                 )
                 .unwrap_or(self.none_val);
-                sum_data[key].occurrence += i;
-                data.entry(*key).or_default().occurrence = i;
+                sum_data[&AbstractKey::Single(key.clone())].occurrence += i;
+                data.entry(AbstractKey::Single(key.clone()))
+                    .or_default()
+                    .occurrence = i;
 
                 let i = nonoccurrence_interval_agreement(
                     max_time,
@@ -116,8 +133,10 @@ impl IoaPage {
                     &r.timeline,
                 )
                 .unwrap_or(self.none_val);
-                sum_data[key].nonoccurrence += i;
-                data.entry(*key).or_default().nonoccurrence = i;
+                sum_data[&AbstractKey::Single(key.clone())].nonoccurrence += i;
+                data.entry(AbstractKey::Single(key.clone()))
+                    .or_default()
+                    .nonoccurrence = i;
             }
         }
         Ok(())

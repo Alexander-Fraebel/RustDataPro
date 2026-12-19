@@ -1,7 +1,7 @@
+pub mod abstract_key;
 pub mod assessment_data;
 pub mod client_and_session_data;
 pub mod client_info;
-pub mod derived_key;
 pub mod ioa_data;
 pub mod ksf_data;
 pub mod session_info;

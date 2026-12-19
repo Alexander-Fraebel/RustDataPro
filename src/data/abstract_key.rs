@@ -56,32 +56,39 @@ impl TryFrom<&str> for AbstractKey {
             let terms = value.split("+");
             let mut keys = Vec::new();
             for key in terms {
-                keys.push(Key::from_name(key.trim()).context("invalid Key")?);
+                keys.push(
+                    Key::from_name(key.trim()).context("invalid Key while making Sum variant")?,
+                );
             }
             return Ok(Self::Sum(keys));
-        }
-        if value.contains("not during") {
+        } else if value.contains("not during") {
             match value.split_once("not during") {
                 Some((l, r)) => {
                     return Ok(Self::NotDuring(
-                        Key::from_name(l.trim()).context("invalid Key")?,
-                        Key::from_name(r.trim()).context("invalid Key")?,
+                        Key::from_name(l.trim())
+                            .context("invalid Key while making NotDuring variant")?,
+                        Key::from_name(r.trim())
+                            .context("invalid Key while making NotDuring variant")?,
                     ));
                 }
                 None => unreachable!("no `not during` found in NotDuring"),
             }
-        }
-        if value.contains("during") {
+        } else if value.contains("during") {
             match value.split_once("during") {
                 Some((l, r)) => {
                     return Ok(Self::During(
-                        Key::from_name(l.trim()).context("invalid Key")?,
-                        Key::from_name(r.trim()).context("invalid Key")?,
+                        Key::from_name(l.trim())
+                            .context("invalid Key while making During variant")?,
+                        Key::from_name(r.trim())
+                            .context("invalid Key while making During variant")?,
                     ));
                 }
                 None => unreachable!("no `during` found in During"),
             }
+        } else {
+            Ok(Self::Single(
+                Key::from_name(value.trim()).context("invalid Key while making Single variant")?,
+            ))
         }
-        Err(anyhow::anyhow!("Not a valid AbstractKey"))
     }
 }

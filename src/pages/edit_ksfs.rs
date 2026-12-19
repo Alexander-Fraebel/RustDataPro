@@ -1,6 +1,6 @@
 use crate::{
     app::DataPro,
-    data::{ALLOWED_KSF_KEYS, ClientAndSessionInfo, Ksf, KsfsData, derived_key::AbstractKey},
+    data::{ALLOWED_KSF_KEYS, ClientAndSessionInfo, Ksf, KsfsData, abstract_key::AbstractKey},
     quick_error,
     utils::{
         are_you_sure_dialog, overwrite_file, ui_elements::DataProUiElements, windows_error_dialog,

@@ -1,6 +1,6 @@
 use crate::{
     app::DataPro,
-    data::{ClientAndSessionInfo, derived_key::AbstractKey, timeline::Timeline},
+    data::{ClientAndSessionInfo, abstract_key::AbstractKey, timeline::Timeline},
     quick_error,
     utils::{
         ClickedKeys, rounded_f32,
@@ -260,7 +260,7 @@ impl SessionPage {
 
             for (key, desc) in freq {
                 match key {
-                    crate::data::derived_key::AbstractKey::Single(k) => {
+                    crate::data::abstract_key::AbstractKey::Single(k) => {
                         self.freq_keys.push((0, *k, desc.clone()))
                     }
                     _ => continue,
@@ -268,7 +268,7 @@ impl SessionPage {
             }
             for (key, desc) in dura {
                 match key {
-                    crate::data::derived_key::AbstractKey::Single(k) => {
+                    crate::data::abstract_key::AbstractKey::Single(k) => {
                         self.dura_keys.push((Timer::default(), 0, *k, desc.clone()))
                     }
                     _ => continue,
