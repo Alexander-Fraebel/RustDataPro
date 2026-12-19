@@ -7,48 +7,16 @@ use crate::{
     },
 };
 use anyhow::Result;
-use egui::{Key, RichText, TextStyle};
+use egui::{RichText, TextStyle};
 use egui_file_dialog::FileDialog;
 use indexmap::IndexMap;
 use itertools::Itertools;
 use std::path::PathBuf;
 
 fn parse_line(s: &str) -> Result<(AbstractKey, String)> {
-    if s.contains("=") {
-        match s.split_once("=") {
-            Some((name, desc)) => Ok((desc.trim().try_into()?, name.trim().into())),
-            None => Err(anyhow::anyhow!("no equals sign in line `{}`", s)),
-        }
-    } else {
-        let (k, d) = match s.split_once(",") {
-            Some((k, d)) => (k.trim(), d.trim()),
-            None => {
-                return Err(anyhow::anyhow!("no comma in line `{}`", s));
-            }
-        };
-        let key = match Key::from_name(k) {
-            Some(key) => {
-                if !ALLOWED_KSF_KEYS.contains(&key) {
-                    return Err(anyhow::anyhow!(
-                        "invalid key name `{}` in line `{}`\nonly letters and numbers are allowed",
-                        key.symbol_or_name(),
-                        s
-                    ));
-                } else {
-                    key
-                }
-            }
-            None => {
-                return Err(anyhow::anyhow!("invalid key name `{}` in line `{}`", k, s));
-            }
-        };
-        let desc = match d.contains(",") {
-            true => {
-                return Err(anyhow::anyhow!("too many commas in line `{}`", s));
-            }
-            false => d.to_string(),
-        };
-        Ok((AbstractKey::Single(key), desc))
+    match s.split_once("=") {
+        Some((def, name)) => Ok((def.trim().try_into()?, name.trim().into())),
+        None => Err(anyhow::anyhow!("no equals sign in line `{}`", s)),
     }
 }
 
@@ -57,7 +25,7 @@ fn entry_row(ui: &mut egui::Ui, string: &mut String, changes_made: &mut bool, la
     if ui
         .add(
             egui::TextEdit::multiline(string)
-                .hint_text(RichText::from("A, Description\nB = Definition\n...").monospace())
+                .hint_text(RichText::from("A = Name\nB = Name\n...").monospace())
                 .font(TextStyle::Monospace),
         )
         .changed()
@@ -100,22 +68,20 @@ fn ksf_scroller(app: &mut DataPro, ui: &mut egui::Ui) -> egui::scroll_area::Scro
                 });
                 ui.add_space(5.0);
 
-                ui.horizontal(|ui| {
-                    entry_row(
-                        ui,
-                        &mut ksf_maker.freq,
-                        &mut app.edit_ksfs.changes_made,
-                        "Frequency Keys",
-                    );
-                    ui.add_space(5.0);
+                entry_row(
+                    ui,
+                    &mut ksf_maker.freq,
+                    &mut app.edit_ksfs.changes_made,
+                    "Frequency Keys",
+                );
+                ui.add_space(5.0);
 
-                    entry_row(
-                        ui,
-                        &mut ksf_maker.dura,
-                        &mut app.edit_ksfs.changes_made,
-                        "Duration Keys",
-                    );
-                });
+                entry_row(
+                    ui,
+                    &mut ksf_maker.dura,
+                    &mut app.edit_ksfs.changes_made,
+                    "Duration Keys",
+                );
 
                 ui.add_space(30.0);
             }
@@ -138,6 +104,11 @@ fn ksf_controller(app: &mut DataPro, ui: &mut egui::Ui) {
                 app.save_and_reload_ksfs();
             }
         });
+        ui.add_space(30.0);
+        ui.vertical(|ui| {
+            ui.add_space(10.0);
+            ui.label("The allowed Key definitions are as follows.\n\nSingle: any digit or any letter of the alphabet\nSum: A + B + C\nDuring: A during B\nNotDuring: A not during B")
+        });
     });
 }
 
@@ -146,7 +117,6 @@ pub struct KsfMaker {
     name: String,
     freq: String,
     dura: String,
-    // derived: String,
 }
 
 impl KsfMaker {
@@ -156,18 +126,13 @@ impl KsfMaker {
             freq: ksf
                 .freq
                 .iter()
-                .map(|(k, d)| format!("{}, {}", k, d))
+                .map(|(k, d)| format!("{} = {}", k, d))
                 .join("\n"),
             dura: ksf
                 .dura
                 .iter()
-                .map(|(k, d)| format!("{}, {}", k, d))
+                .map(|(k, d)| format!("{} = {}", k, d))
                 .join("\n"),
-            // derived: ksf
-            //     .derived
-            //     .iter()
-            //     .map(|(n, d)| format!("{} = {}", n, d))
-            //     .join("\n"),
         }
     }
 
@@ -186,18 +151,8 @@ impl KsfMaker {
                 dura.insert(k, d);
             }
         }
-        // let mut derived: IndexMap<String, AbstractKey> = IndexMap::new();
-        // for line in self.derived.split("\n") {
-        //     if !line.trim().is_empty() {
-        //         let (n, d) = parse_derived_line(line)?;
-        //         derived.insert(n, d);
-        //     }
-        // }
-        Ok(Ksf {
-            freq,
-            dura,
-            // derived,
-        })
+
+        Ok(Ksf { freq, dura })
     }
 }
 

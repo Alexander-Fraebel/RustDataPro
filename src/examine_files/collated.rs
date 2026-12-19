@@ -5,15 +5,15 @@ use crate::{
     utils::{ui_elements::DataProUiElements, windows_error_dialog},
 };
 use anyhow::{anyhow, Context, Result};
-use egui::{Key, RichText, Ui};
+use egui::{RichText, Ui};
 use egui_file_dialog::FileDialog;
 use indexmap::IndexMap;
 use itertools::Itertools;
 use rust_xlsxwriter::{
-    chart::{
-        Chart, ChartBorder, ChartFormat, ChartLegendPosition, ChartLine, ChartMarker,
-        ChartMarkerType, ChartSolidFill,
-    },
+    // chart::{
+    //     Chart, ChartBorder, ChartFormat, ChartLegendPosition, ChartLine, ChartMarker,
+    //     ChartMarkerType, ChartSolidFill,
+    // },
     utility::column_number_to_name,
     workbook::Workbook,
     worksheet::Worksheet,
@@ -114,7 +114,7 @@ impl CollatePage {
         let ksf = &first_item.ksf;
         let key_descriptions = ksf.create_map();
         let mut key_columns: IndexMap<String, u16> = IndexMap::new();
-        let normalized_offset = (ksf.freq.len() + ksf.dura.len() + 3) as u16;
+        // let normalized_offset = (ksf.freq.len() + ksf.dura.len() + 3) as u16;
 
         // Cell formatting to use
         let centered = Format::new().set_align(FormatAlign::Center);
@@ -144,7 +144,7 @@ impl CollatePage {
         let mut col = 0;
         let mut row = FIRST_DATA_ROW;
 
-        let last_data_row = (self.data.len() as u32 + FIRST_DATA_ROW) - 1;
+        // let last_data_row = (self.data.len() as u32 + FIRST_DATA_ROW) - 1;
 
         // Create the general information columns. Freeze the DOA and Session number panes along with the top rows.
         info_heading(data_page, &mut col, "DOA", &centered_bold)?;
@@ -154,27 +154,34 @@ impl CollatePage {
 
         // Create the headings for the freq and dura keys
         let start_freq = col;
-        for key in ksf.freq_keys() {
-            match key {
-                AbstractKey::Single(k) => {
+        for (def,name) in ksf.freq.iter() {
+            match def {
+                AbstractKey::Single(_) => {
                     data_heading(
                         data_page,
                         col,
-                        key_descriptions
-                            .get(key)
-                            .expect("frequency key not found while creating heading"),
-                        k.symbol_or_name(),
+                        name,
+                        &def.to_string(),
                         &name_format_f,
                         &color_f,
                         30,
                         "0",
                     )?;
                 }
-                AbstractKey::Sum(items) => todo!(),
-                AbstractKey::During(key, key1) => todo!(),
-                AbstractKey::NotDuring(key, key1) => todo!(),
+                _=> {
+                    data_heading(
+                        data_page,
+                        col,
+                        &def.to_string(),
+                        "",
+                        &name_format_f,
+                        &color_f,
+                        30,
+                        "0",
+                    )?;
+                },
             }
-            key_columns.insert(key.to_string(), col);
+            key_columns.insert(def.to_string(), col);
             col += 1;
         }
         data_page.merge_range(
@@ -186,38 +193,34 @@ impl CollatePage {
             &color_f,
         )?;
         let start_dura = col;
-        for key in ksf.dura_keys() {
-            match key {
-                AbstractKey::Single(k) => {
+        for (def,name) in ksf.dura.iter() {
+            match def {
+                AbstractKey::Single(_) => {
                     data_heading(
                         data_page,
                         col,
-                        key_descriptions
-                            .get(key)
-                            .expect("frequency key not found while creating heading"),
-                        k.symbol_or_name(),
-                        &name_format_f,
-                        &color_f,
+                        name,
+                        &def.to_string(),
+                        &name_format_d,
+                        &color_d,
                         30,
                         "0",
                     )?;
                 }
-                _ => {
-                                data_heading(
-                data_page,
-                col,
-                "",
-                key_descriptions
-                            .get(key)
-                            .expect("frequency key not found while creating heading"),
-                &name_format_d,
-                &color_d,
-                50,
-                "0.0",
-            )?;
-                }
+                _=> {
+                    data_heading(
+                        data_page,
+                        col,
+                        &def.to_string(),
+                        "",
+                        &name_format_d,
+                        &color_d,
+                        30,
+                        "0",
+                    )?;
+                },
             }
-            key_columns.insert(key.to_string(), col);
+            key_columns.insert(def.to_string(), col);
             col += 1;
         }
         // Include Active Time headings

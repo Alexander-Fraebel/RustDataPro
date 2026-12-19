@@ -7,8 +7,12 @@ use anyhow::{Context, Result};
 use egui::Key;
 use indexmap::IndexMap;
 use itertools::Itertools;
-use serde::{Deserialize, Serialize, Serializer};
+use serde::{
+    Deserialize, Deserializer, Serialize, Serializer,
+    de::{self, SeqAccess, Visitor},
+};
 use std::{
+    fmt::Formatter,
     ops::{Deref, DerefMut},
     path::Path,
 };
@@ -22,9 +26,49 @@ where
     serializer.collect_seq(items.iter().map(|(k, v)| (k, OneDecimal(*v))))
 }
 
+fn deserialize_timeline<'de, D>(deserializer: D) -> Result<Vec<(Key, f32)>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    struct VecVisitor;
+
+    impl<'de> Visitor<'de> for VecVisitor {
+        type Value = Vec<(Key, f32)>;
+
+        fn expecting(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+            f.write_str("a sequence of [key_name, f32] pairs")
+        }
+
+        fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
+        where
+            A: SeqAccess<'de>,
+        {
+            let mut out = Vec::with_capacity(seq.size_hint().unwrap_or(0));
+
+            while let Some((name, value)) = seq.next_element::<(String, f32)>()? {
+                let key = Key::from_name(&name).ok_or_else(|| {
+                    de::Error::custom(format!("unknown egui::Key name: {name:?}"))
+                })?;
+                out.push((key, value));
+            }
+
+            Ok(out)
+        }
+    }
+
+    deserializer.deserialize_seq(VecVisitor)
+}
+
 /// Sequence of keypresses and their relative to the start of session
+/// The timeline contains actual raw Keys from egui not AbstractKeys.
 #[derive(Serialize, Deserialize, Clone, Default, Debug)]
-pub struct Timeline(#[serde(serialize_with = "serialize_timeline")] Vec<(Key, f32)>);
+pub struct Timeline(
+    #[serde(
+        serialize_with = "serialize_timeline",
+        deserialize_with = "deserialize_timeline"
+    )]
+    Vec<(Key, f32)>,
+);
 
 impl Deref for Timeline {
     type Target = Vec<(Key, f32)>;
@@ -107,6 +151,52 @@ impl Timeline {
         (count, rounded_f32(duration))
     }
 
+    /// Assumes that f is a frequency key and d is a duration key. Counts how many times f was clicked while d was on.
+    pub fn freq_during_dura(&self, f: &Key, d: &Key) -> u32 {
+        let mut count = 0;
+
+        let mut key_on = false;
+        for (k, _) in self.iter() {
+            if k == d {
+                if key_on {
+                    key_on = false;
+                } else {
+                    key_on = true;
+                }
+            }
+            if k == f {
+                if key_on {
+                    count += 1;
+                }
+            }
+        }
+
+        count
+    }
+
+    /// Assumes that f is a frequency key and d is a duration key. Counts how many times f was clicked while d was off.
+    pub fn freq_not_during_dura(&self, f: &Key, d: &Key) -> u32 {
+        let mut count = 0;
+
+        let mut key_off = true;
+        for (k, _) in self.iter() {
+            if k == d {
+                if key_off {
+                    key_off = true;
+                } else {
+                    key_off = false;
+                }
+            }
+            if k == f {
+                if key_off {
+                    count += 1;
+                }
+            }
+        }
+
+        count
+    }
+
     /// Summary of the frequency keys in the Ksf.
     pub fn calculate_frequency_data(&self, ksf: &Ksf) -> IndexMap<AbstractKey, u32> {
         let mut map = IndexMap::new();
@@ -115,9 +205,19 @@ impl Timeline {
                 AbstractKey::Single(k) => {
                     map.insert(key.clone(), self.key_statistics(*k).0);
                 }
-                AbstractKey::Sum(items) => todo!(),
-                AbstractKey::During(key, key1) => todo!(),
-                AbstractKey::NotDuring(key, key1) => todo!(),
+                AbstractKey::Sum(items) => {
+                    let mut sum = 0;
+                    for item in items {
+                        sum += self.key_statistics(*item).0;
+                    }
+                    map.insert(key.clone(), sum);
+                }
+                AbstractKey::During(f, d) => {
+                    map.insert(key.clone(), self.freq_during_dura(f, d));
+                }
+                AbstractKey::NotDuring(f, d) => {
+                    map.insert(key.clone(), self.freq_not_during_dura(f, d));
+                }
             }
         }
         map
@@ -126,14 +226,23 @@ impl Timeline {
     /// Summary of the duration keys in the Ksf.
     pub fn calculate_duration_data(&self, ksf: &Ksf) -> IndexMap<AbstractKey, (u32, f32)> {
         let mut map = IndexMap::new();
-        for key in ksf.freq_keys() {
+        for key in ksf.dura_keys() {
             match key {
                 AbstractKey::Single(k) => {
                     map.insert(key.clone(), self.key_statistics(*k));
                 }
-                AbstractKey::Sum(items) => todo!(),
-                AbstractKey::During(key, key1) => todo!(),
-                AbstractKey::NotDuring(key, key1) => todo!(),
+                AbstractKey::Sum(items) => {
+                    let mut sum_count = 0;
+                    let mut sum_time = 0.0;
+                    for item in items {
+                        let stats = self.key_statistics(*item);
+                        sum_count += stats.0;
+                        sum_time += stats.1;
+                    }
+                    map.insert(key.clone(), (sum_count, sum_time));
+                }
+                AbstractKey::During(key, key1) => todo!("duration overlap not handled yet"),
+                AbstractKey::NotDuring(key, key1) => todo!("duration non-overlap not handled yet"),
             }
         }
         map

@@ -144,7 +144,7 @@ impl IoaPage {
 
     fn frequency_ioa(&mut self, ioa_data: &mut IoaData) -> Result<()> {
         for (p, r, data) in self.data.iter_paired_summaries() {
-            for (key, _desc) in p.ksf.freq.iter() {
+            for (key, _desc) in p.ksf.freq.iter().filter(|(k, _)| k.is_single()) {
                 // Total Count IOA
                 let primary_count =
                     *p.frequency_data
@@ -166,7 +166,7 @@ impl IoaPage {
 
     fn duration_ioa(&mut self, ioa_data: &mut IoaData) -> Result<()> {
         for (p, r, data) in self.data.iter_paired_summaries() {
-            for (key, _desc) in p.ksf.dura.iter() {
+            for (key, _desc) in p.ksf.dura.iter().filter(|(k, _)| k.is_single()) {
                 // Total Duration IOA
                 let primary_dur = p
                     .duration_data

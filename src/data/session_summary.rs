@@ -33,7 +33,6 @@ where
 
 /// Output of a single session. Includes the Client and Session data along with the recorded keypresses and times, and the KSF to translate those.
 #[derive(Debug, Serialize, Deserialize, Clone, Default)]
-
 pub struct SessionSummary {
     // Notes
     pub notes: String,

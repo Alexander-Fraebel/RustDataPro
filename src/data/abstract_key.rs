@@ -11,6 +11,10 @@ pub enum AbstractKey {
     Sum(Vec<Key>),
     During(Key, Key),
     NotDuring(Key, Key),
+    // Backspace,
+    // Start,
+    // End,
+    // Pause,
 }
 
 impl Display for AbstractKey {
@@ -18,7 +22,7 @@ impl Display for AbstractKey {
         match self {
             AbstractKey::Single(key) => write!(f, "{}", key.symbol_or_name()),
             AbstractKey::Sum(keys) => {
-                write!(f, "{}", keys.iter().map(|k| k.symbol_or_name()).join(" + "))
+                write!(f, "{}", keys.iter().map(|k| k.symbol_or_name()).join("+"))
             }
             AbstractKey::During(key1, key2) => {
                 write!(
@@ -35,7 +39,10 @@ impl Display for AbstractKey {
                     key1.symbol_or_name(),
                     key2.symbol_or_name()
                 )
-            }
+            } // AbstractKey::Backspace => write!(f, "BS"),
+              // AbstractKey::Start => write!(f, "ST"),
+              // AbstractKey::End => write!(f, "ET"),
+              // AbstractKey::Pause => write!(f, "PT"),
         }
     }
 }
@@ -43,8 +50,9 @@ impl Display for AbstractKey {
 impl AbstractKey {
     pub fn is_single(&self) -> bool {
         match self {
-            AbstractKey::Single(_) => true,
-            _ => false,
+            Self::Single(_) => true,
+            //| Self::Backspace | Self::Start | Self::End | Self::Pause => true,
+            AbstractKey::Sum(_) | AbstractKey::During(_, _) | AbstractKey::NotDuring(_, _) => false,
         }
     }
 }
