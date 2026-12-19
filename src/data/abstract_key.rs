@@ -1,10 +1,11 @@
 use anyhow::Context;
 use egui::Key;
 use itertools::Itertools;
-use serde::{Deserialize, Serialize};
-use std::fmt::Display;
+use serde::{Deserialize, Serialize, Serializer};
+use std::{fmt::Display, str::FromStr};
 
-#[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
+#[serde(try_from = "String")]
 pub enum AbstractKey {
     Single(Key),
     Sum(Vec<Key>),
@@ -48,47 +49,71 @@ impl AbstractKey {
     }
 }
 
-impl TryFrom<&str> for AbstractKey {
-    type Error = anyhow::Error;
+fn key_parse_error(variant: &str, value: &str) -> String {
+    format!(
+        "unable to make a `{}` key from the text `{}` it may contain an error",
+        variant, value
+    )
+}
 
-    fn try_from(value: &str) -> std::prelude::v1::Result<Self, Self::Error> {
-        if value.contains("+") {
-            let terms = value.split("+");
+impl FromStr for AbstractKey {
+    type Err = anyhow::Error;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        if s.contains("+") {
+            let terms = s.split("+");
             let mut keys = Vec::new();
             for key in terms {
-                keys.push(
-                    Key::from_name(key.trim()).context("invalid Key while making Sum variant")?,
-                );
+                keys.push(Key::from_name(key.trim()).context(key_parse_error("Sum", s))?);
             }
             return Ok(Self::Sum(keys));
-        } else if value.contains("not during") {
-            match value.split_once("not during") {
+        } else if s.contains("not during") {
+            match s.split_once("not during") {
                 Some((l, r)) => {
                     return Ok(Self::NotDuring(
-                        Key::from_name(l.trim())
-                            .context("invalid Key while making NotDuring variant")?,
-                        Key::from_name(r.trim())
-                            .context("invalid Key while making NotDuring variant")?,
+                        Key::from_name(l.trim()).context(key_parse_error("NotDuring", s))?,
+                        Key::from_name(r.trim()).context(key_parse_error("NotDuring", s))?,
                     ));
                 }
                 None => unreachable!("no `not during` found in NotDuring"),
             }
-        } else if value.contains("during") {
-            match value.split_once("during") {
+        } else if s.contains("during") {
+            match s.split_once("during") {
                 Some((l, r)) => {
                     return Ok(Self::During(
-                        Key::from_name(l.trim())
-                            .context("invalid Key while making During variant")?,
-                        Key::from_name(r.trim())
-                            .context("invalid Key while making During variant")?,
+                        Key::from_name(l.trim()).context(key_parse_error("During", s))?,
+                        Key::from_name(r.trim()).context(key_parse_error("During", s))?,
                     ));
                 }
                 None => unreachable!("no `during` found in During"),
             }
         } else {
             Ok(Self::Single(
-                Key::from_name(value.trim()).context("invalid Key while making Single variant")?,
+                Key::from_name(s.trim()).context(key_parse_error("Single", s))?,
             ))
         }
+    }
+}
+
+impl TryFrom<&str> for AbstractKey {
+    type Error = anyhow::Error;
+    fn try_from(value: &str) -> std::prelude::v1::Result<Self, Self::Error> {
+        AbstractKey::from_str(value.as_ref())
+    }
+}
+
+impl TryFrom<String> for AbstractKey {
+    type Error = anyhow::Error;
+    fn try_from(value: String) -> std::prelude::v1::Result<Self, Self::Error> {
+        AbstractKey::from_str(value.as_ref())
+    }
+}
+
+impl Serialize for AbstractKey {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        serializer.serialize_str(&format!("{}", self))
     }
 }

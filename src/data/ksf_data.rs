@@ -3,6 +3,7 @@ use egui::Key;
 use indexmap::IndexMap;
 use itertools::Itertools;
 use serde::{Deserialize, Serialize};
+use serde_with::serde_as;
 use std::{
     ops::{Deref, DerefMut},
     path::Path,
@@ -53,12 +54,15 @@ pub const ALLOWED_KSF_KEYS: [Key; 36] = [
 /// A single Keyboard Setup File.
 /// List of frequency keybinds and duration keybinds.
 #[derive(Serialize, Deserialize, Default, Debug, Clone, PartialEq, Eq)]
+#[serde_as]
 pub struct Ksf {
     #[serde(default)]
     #[serde(rename(serialize = "frequency", deserialize = "frequency"))]
+    #[serde_as(as = "Map<DisplayFromStr, _>")]
     pub freq: IndexMap<AbstractKey, String>,
     #[serde(default)]
     #[serde(rename(serialize = "duration", deserialize = "duration"))]
+    #[serde_as(as = "Map<DisplayFromStr, _>")]
     pub dura: IndexMap<AbstractKey, String>,
 }
 
@@ -208,8 +212,8 @@ impl Ksf {
             ("A", "Aggression"),
             ("D", "Disruption"),
             ("S", "SIB"),
-            ("A+D+S", "CDB"),
             ("M", "Mand"),
+            ("A+D+S", "CDB"),
         ] {
             k.freq
                 .insert(AbstractKey::try_from(def).unwrap(), String::from(name));

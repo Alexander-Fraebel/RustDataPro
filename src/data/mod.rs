@@ -48,13 +48,13 @@ pub fn compact(text: &str) -> String {
         .to_string()
 }
 
-const NUM_FIND: LazyCell<Regex> = LazyCell::new(|| Regex::new(r#""([0123456789])""#).unwrap());
-const NUM_REPLACE: &'static str = r#""Num$1""#;
+// const NUM_FIND: LazyCell<Regex> = LazyCell::new(|| Regex::new(r#""([0123456789])""#).unwrap());
+// const NUM_REPLACE: &'static str = r#""Num$1""#;
 
-/// Rename numbers to number key names that Egui will recognize
-pub fn expand_num_names(text: &str) -> String {
-    NUM_FIND.replace_all(&text, NUM_REPLACE).to_string()
-}
+// /// Rename numbers to number key names that Egui will recognize
+// pub fn expand_num_names(text: &str) -> String {
+//     NUM_FIND.replace_all(&text, NUM_REPLACE).to_string()
+// }
 
 struct OneDecimal(f32);
 
@@ -88,8 +88,7 @@ macro_rules! to_and_from_json {
         }
 
         pub fn from_json(json: &str) -> Result<Self> {
-            serde_json::from_str(&crate::data::expand_num_names(&json))
-                .context(format!("unable to build {} from json", $context))
+            serde_json::from_str(&json).context(format!("unable to build {} from json", $context))
         }
 
         pub fn to_json(&self) -> Result<String> {
