@@ -73,7 +73,7 @@ pub fn save_excel_workbook(
         "Exact Interval",
         ioa_data
             .iter()
-            .map(|interval| (interval.0, &interval.1.exact)),
+            .map(|interval| (&interval.0, &interval.1.exact)),
     )?;
     row += 1;
     write_excel_line(

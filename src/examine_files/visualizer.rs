@@ -190,7 +190,7 @@ impl DataPro {
                                     ui.strong("Count");
                                     ui.end_row();
                                     for (k,c) in summary.frequency_data.iter() {
-                                        ui.monospace(k.symbol_or_name());
+                                        ui.monospace(k.to_string());
                                         ui.monospace(c.to_string());
                                         ui.end_row();
                                     }                                            
@@ -206,7 +206,7 @@ impl DataPro {
                                     ui.strong("Duration");
                                     ui.end_row();
                                     for (k, (c,d)) in summary.duration_data.iter() {
-                                        ui.monospace(k.symbol_or_name());
+                                        ui.monospace(k.to_string());
                                         ui.monospace(c.to_string());
                                         ui.monospace(format!("{:.1}",d));
                                         ui.end_row();

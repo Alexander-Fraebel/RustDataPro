@@ -8,7 +8,7 @@ use std::{
     path::Path,
 };
 
-use crate::data::derived_key::DerivedFreqKeyDef;
+use crate::data::derived_key::AbstractKey;
 
 /// KSFs can use only Alphanumeric keys
 pub const ALLOWED_KSF_KEYS: [Key; 36] = [
@@ -56,12 +56,10 @@ pub const ALLOWED_KSF_KEYS: [Key; 36] = [
 pub struct Ksf {
     #[serde(default)]
     #[serde(rename(serialize = "frequency", deserialize = "frequency"))]
-    pub freq: IndexMap<Key, String>,
+    pub freq: IndexMap<AbstractKey, String>,
     #[serde(default)]
     #[serde(rename(serialize = "duration", deserialize = "duration"))]
-    pub dura: IndexMap<Key, String>,
-    #[serde(default)]
-    pub derived: IndexMap<String, DerivedFreqKeyDef>, // name and description
+    pub dura: IndexMap<AbstractKey, String>,
 }
 
 impl Ksf {
@@ -69,14 +67,19 @@ impl Ksf {
     pub fn freq_and_dura(
         &self,
     ) -> (
-        impl Iterator<Item = (&Key, &String)>,
-        impl Iterator<Item = (&Key, &String)>,
+        impl Iterator<Item = (&AbstractKey, &String)>,
+        impl Iterator<Item = (&AbstractKey, &String)>,
     ) {
         (self.freq.iter(), self.dura.iter())
     }
 
     /// Two iterators. The first over frequency keys and the second over duration keys.
-    pub fn freq_and_dura_keys(&self) -> (impl Iterator<Item = &Key>, impl Iterator<Item = &Key>) {
+    pub fn freq_and_dura_keys(
+        &self,
+    ) -> (
+        impl Iterator<Item = &AbstractKey>,
+        impl Iterator<Item = &AbstractKey>,
+    ) {
         (
             self.freq.iter().map(|(k, _)| k),
             self.dura.iter().map(|(k, _)| k),
@@ -84,25 +87,25 @@ impl Ksf {
     }
 
     /// Iterator over frequency keys.
-    pub fn freq_keys(&self) -> impl Iterator<Item = &Key> {
+    pub fn freq_keys(&self) -> impl Iterator<Item = &AbstractKey> {
         self.freq.iter().map(|(k, _)| k)
     }
 
     /// Iterator over duration keys.
-    pub fn dura_keys(&self) -> impl Iterator<Item = &Key> {
+    pub fn dura_keys(&self) -> impl Iterator<Item = &AbstractKey> {
         self.dura.iter().map(|(k, _)| k)
     }
 
-    /// Iterator over derived keys.
-    pub fn derived_keys(&self) -> impl Iterator<Item = &String> {
-        self.derived.iter().map(|(k, _)| k)
-    }
+    // /// Iterator over derived keys.
+    // pub fn derived_keys(&self) -> impl Iterator<Item = &String> {
+    //     self.derived.iter().map(|(k, _)| k)
+    // }
 
     /// Create a single IndexMap by cloning the contents of the Ksf. Assumes all keys are unique.
-    pub fn create_map(&self) -> IndexMap<Key, String> {
+    pub fn create_map(&self) -> IndexMap<AbstractKey, String> {
         let mut out = self.freq.clone();
         for (key, desc) in self.dura.iter() {
-            out.insert(*key, desc.clone());
+            out.insert(key.clone(), desc.clone());
         }
         out
     }
@@ -114,17 +117,17 @@ impl Ksf {
     }
 
     /// Does the provided key appear in this KSF?
-    pub fn contains(&self, key: &Key) -> bool {
+    pub fn contains(&self, key: &AbstractKey) -> bool {
         self.freq_keys().contains(key) || self.dura_keys().contains(key)
     }
 
     /// Does the provided key appear as a frequency key in this KSF?
-    pub fn is_freq(&self, key: &Key) -> bool {
+    pub fn is_freq(&self, key: &AbstractKey) -> bool {
         self.freq_keys().contains(key)
     }
 
     /// Does the provided key appear as a duration key in this KSF?
-    pub fn is_dura(&self, key: &Key) -> bool {
+    pub fn is_dura(&self, key: &AbstractKey) -> bool {
         self.dura_keys().contains(key)
     }
 
@@ -135,7 +138,7 @@ impl Ksf {
             &self
                 .freq
                 .iter()
-                .map(|(k, d)| format!("  {}, {d}", k.symbol_or_name()))
+                .map(|(k, d)| format!("  {}, {d}", k))
                 .join("\n"),
         );
         out
@@ -148,32 +151,32 @@ impl Ksf {
             &self
                 .dura
                 .iter()
-                .map(|(k, d)| format!("  {}, {d}", k.symbol_or_name()))
+                .map(|(k, d)| format!("  {}, {d}", k))
                 .join("\n"),
         );
         out
     }
 
-    pub fn pretty_print_derived(&self) -> String {
-        let mut out = String::new();
-        out.push_str("Derived\n");
-        out.push_str(
-            &self
-                .derived
-                .iter()
-                .map(|(n, d)| format!("  {n} = {d}"))
-                .join("\n"),
-        );
-        out
-    }
+    // pub fn pretty_print_derived(&self) -> String {
+    //     let mut out = String::new();
+    //     out.push_str("Derived\n");
+    //     out.push_str(
+    //         &self
+    //             .derived
+    //             .iter()
+    //             .map(|(n, d)| format!("  {n} = {d}"))
+    //             .join("\n"),
+    //     );
+    //     out
+    // }
 
     pub fn pretty_print_all(&self) -> String {
         let mut out = String::new();
         out.push_str(&self.pretty_print_freq());
         out.push('\n');
         out.push_str(&self.pretty_print_dura());
-        out.push('\n');
-        out.push_str(&self.pretty_print_derived());
+        // out.push('\n');
+        // out.push_str(&self.pretty_print_derived());
         out
     }
 
@@ -181,22 +184,22 @@ impl Ksf {
     pub fn merge(&mut self, other: &Self) {
         for (key, desc) in &other.freq {
             self.freq
-                .entry(*key)
+                .entry(key.clone())
                 .and_modify(|s| *s = desc.clone())
                 .or_insert(desc.clone());
         }
         for (key, desc) in &other.dura {
             self.dura
-                .entry(*key)
+                .entry(key.clone())
                 .and_modify(|s| *s = desc.clone())
                 .or_insert(desc.clone());
         }
-        for (name, desc) in &other.derived {
-            self.derived
-                .entry(name.clone())
-                .and_modify(|s| *s = desc.clone())
-                .or_insert(desc.clone());
-        }
+        // for (name, desc) in &other.derived {
+        //     self.derived
+        //         .entry(name.clone())
+        //         .and_modify(|s| *s = desc.clone())
+        //         .or_insert(desc.clone());
+        // }
     }
 
     pub fn example() -> Ksf {
@@ -221,18 +224,6 @@ impl Ksf {
                     "4": "Sr+",
                     "5": "Sdelta",
                     "J": "Stereotypy"
-                },
-                "derived": {
-                    "CDB": {
-                        "Sum": [
-                            "A",
-                            "D",
-                            "S"
-                        ]
-                    },
-                    "AggEOA": {
-                        "During": ["A", "4"]
-                    }
                 }
             }"#,
         ))

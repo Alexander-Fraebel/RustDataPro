@@ -1,5 +1,5 @@
 use crate::{
-    data::{Ksf, OneDecimal, derived_key::DerivedFreqKeyDef},
+    data::{Ksf, OneDecimal},
     utils::rounded_f32,
 };
 
@@ -12,6 +12,8 @@ use std::{
     ops::{Deref, DerefMut},
     path::Path,
 };
+
+use super::derived_key::AbstractKey;
 
 fn serialize_timeline<S>(items: &[(Key, f32)], serializer: S) -> Result<S::Ok, S::Error>
 where
@@ -106,28 +108,33 @@ impl Timeline {
     }
 
     /// Summary of the frequency keys in the Ksf.
-    pub fn calculate_frequency_data(&self, ksf: &Ksf) -> IndexMap<Key, u32> {
+    pub fn calculate_frequency_data(&self, ksf: &Ksf) -> IndexMap<AbstractKey, u32> {
         let mut map = IndexMap::new();
         for key in ksf.freq_keys() {
-            map.insert(*key, self.key_statistics(*key).0);
+            match key {
+                AbstractKey::Single(k) => {
+                    map.insert(key.clone(), self.key_statistics(*k).0);
+                }
+                AbstractKey::Sum(items) => todo!(),
+                AbstractKey::During(key, key1) => todo!(),
+                AbstractKey::NotDuring(key, key1) => todo!(),
+            }
         }
         map
     }
 
     /// Summary of the duration keys in the Ksf.
-    pub fn calculate_duration_data(&self, ksf: &Ksf) -> IndexMap<Key, (u32, f32)> {
+    pub fn calculate_duration_data(&self, ksf: &Ksf) -> IndexMap<AbstractKey, (u32, f32)> {
         let mut map = IndexMap::new();
-        for key in ksf.dura_keys() {
-            map.insert(*key, self.key_statistics(*key));
-        }
-        map
-    }
-
-    /// Summary of the all of the derived keys in the Ksf.
-    pub fn caclulate_derived_data(&self, ksf: &Ksf) -> IndexMap<String, u32> {
-        let mut map = IndexMap::new();
-        for (name, key_def) in ksf.derived.iter() {
-            map.insert(name.clone(), self.calculate_derived_key(key_def));
+        for key in ksf.freq_keys() {
+            match key {
+                AbstractKey::Single(k) => {
+                    map.insert(key.clone(), self.key_statistics(*k));
+                }
+                AbstractKey::Sum(items) => todo!(),
+                AbstractKey::During(key, key1) => todo!(),
+                AbstractKey::NotDuring(key, key1) => todo!(),
+            }
         }
         map
     }
@@ -139,56 +146,6 @@ impl Timeline {
         let active_time = rounded_f32(total_time - pause_time);
 
         (total_time, active_time, pause_time)
-    }
-
-    /// Calculate information about a derived key.
-    pub fn calculate_derived_key(&self, key: &DerivedFreqKeyDef) -> u32 {
-        match key {
-            DerivedFreqKeyDef::None => 0,
-            DerivedFreqKeyDef::Sum(keys) => {
-                let mut sum = 0;
-                for k in keys.iter() {
-                    sum += self.key_statistics(*k).0;
-                }
-                sum
-            }
-            DerivedFreqKeyDef::During(key1, key2) => {
-                let mut count = 0;
-                let mut key_on = false;
-                for (k, _) in self.iter() {
-                    if k == key2 {
-                        if key_on {
-                            key_on = false;
-                        } else {
-                            key_on = true;
-                        }
-                    } else if k == key1 {
-                        if key_on {
-                            count += 1;
-                        }
-                    }
-                }
-                count
-            }
-            DerivedFreqKeyDef::NotDuring(key1, key2) => {
-                let mut count = 0;
-                let mut key_off = true;
-                for (k, _) in self.iter() {
-                    if k == key2 {
-                        if key_off {
-                            key_off = false;
-                        } else {
-                            key_off = true;
-                        }
-                    } else if k == key1 {
-                        if key_off {
-                            count += 1;
-                        }
-                    }
-                }
-                count
-            }
-        }
     }
 
     pub fn single_key(&self, key: Key) -> impl Iterator<Item = f32> {

@@ -1,6 +1,6 @@
 use crate::{
     app::DataPro,
-    data::{ClientAndSessionInfo, timeline::Timeline},
+    data::{ClientAndSessionInfo, derived_key::AbstractKey, timeline::Timeline},
     quick_error,
     utils::{
         ClickedKeys, rounded_f32,
@@ -259,11 +259,20 @@ impl SessionPage {
             let (freq, dura) = active_ksf.freq_and_dura();
 
             for (key, desc) in freq {
-                self.freq_keys.push((0, *key, desc.clone()));
+                match key {
+                    crate::data::derived_key::AbstractKey::Single(k) => {
+                        self.freq_keys.push((0, *k, desc.clone()))
+                    }
+                    _ => continue,
+                }
             }
             for (key, desc) in dura {
-                self.dura_keys
-                    .push((Timer::default(), 0, *key, desc.clone()));
+                match key {
+                    crate::data::derived_key::AbstractKey::Single(k) => {
+                        self.dura_keys.push((Timer::default(), 0, *k, desc.clone()))
+                    }
+                    _ => continue,
+                }
             }
         }
     }
@@ -286,17 +295,20 @@ impl DataPro {
         // Load the summary information that is known without calculations.
         let mut output_data = self.blank_session_results();
 
-        let mut fre_data: IndexMap<Key, u32> = IndexMap::new();
+        let mut freq_data: IndexMap<AbstractKey, u32> = IndexMap::new();
         for (t, k, _desc) in self.session.freq_keys.iter() {
-            fre_data.insert(*k, *t);
+            freq_data.insert(AbstractKey::Single(k.clone()), *t);
         }
-        let mut dur_data: IndexMap<Key, (u32, f32)> = IndexMap::new();
+        let mut dura_data: IndexMap<AbstractKey, (u32, f32)> = IndexMap::new();
         for (t, bouts, k, _desc) in self.session.dura_keys.iter() {
-            dur_data.insert(*k, (*bouts, rounded_f32(t.active_time())));
+            dura_data.insert(
+                AbstractKey::Single(k.clone()),
+                (*bouts, rounded_f32(t.active_time())),
+            );
         }
 
-        output_data.frequency_data = fre_data;
-        output_data.duration_data = dur_data;
+        output_data.frequency_data = freq_data;
+        output_data.duration_data = dura_data;
         output_data.total_time = rounded_f32(self.session.main_timer.total_time());
         output_data.pause_time = rounded_f32(self.session.main_timer.paused_time());
         output_data.active_time = rounded_f32(self.session.main_timer.active_time());

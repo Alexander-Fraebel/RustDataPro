@@ -1,4 +1,5 @@
 use crate::data::OneDecimal;
+use crate::data::derived_key::AbstractKey;
 use crate::data::{
     ClientAndSessionInfo, DataCollectionType, KSF_REGEX, Ksf, SessionInfo, TEMP_TIMELINE,
     serialize_one_decimal, timeline::Timeline,
@@ -18,7 +19,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 fn serialize_duration_data<S>(
-    map: &IndexMap<Key, (u32, f32)>,
+    map: &IndexMap<AbstractKey, (u32, f32)>,
     serializer: S,
 ) -> Result<S::Ok, S::Error>
 where
@@ -51,10 +52,9 @@ pub struct SessionSummary {
     pub active_time: f32,
     #[serde(serialize_with = "serialize_one_decimal")]
     pub pause_time: f32,
-    pub frequency_data: IndexMap<Key, u32>,
+    pub frequency_data: IndexMap<AbstractKey, u32>,
     #[serde(serialize_with = "serialize_duration_data")]
-    pub duration_data: IndexMap<Key, (u32, f32)>,
-    pub derived_data: IndexMap<String, u32>,
+    pub duration_data: IndexMap<AbstractKey, (u32, f32)>,
     pub ksf: Ksf,
     // Session information
     pub session_start_time: String,
@@ -192,13 +192,13 @@ impl SessionSummary {
 
             for (key, count) in result.frequency_data.iter() {
                 out.frequency_data
-                    .entry(*key)
+                    .entry(key.clone())
                     .and_modify(|n| *n += count)
                     .or_insert(*count);
             }
             for (key, (count, time)) in result.duration_data.iter() {
                 out.duration_data
-                    .entry(*key)
+                    .entry(key.clone())
                     .and_modify(|(c, t)| {
                         *c += count;
                         *t += time;
@@ -370,20 +370,36 @@ impl SessionSummary {
         information.write_with_format(row, col + 1, "Description", &centered_underlined)?;
         row += 1;
         for (key, desc) in self.ksf.freq.iter() {
-            information.write_with_format(row, col, key.symbol_or_name(), &centered_bold)?;
-            information.write(row, col + 1, desc)?;
+            match key {
+                AbstractKey::Single(k) => {
+                    information.write_with_format(row, col, k.symbol_or_name(), &centered_bold)?;
+                    information.write(row, col + 1, desc)?;
+                }
+                _ => {
+                    information.write_with_format(row, col, desc, &centered_bold)?;
+                    information.write(row, col + 1, key.to_string())?;
+                }
+            }
             row += 1;
         }
         for (key, desc) in self.ksf.dura.iter() {
-            information.write_with_format(row, col, key.symbol_or_name(), &centered_bold)?;
-            information.write(row, col + 1, desc)?;
+            match key {
+                AbstractKey::Single(k) => {
+                    information.write_with_format(row, col, k.symbol_or_name(), &centered_bold)?;
+                    information.write(row, col + 1, desc)?;
+                }
+                _ => {
+                    information.write_with_format(row, col, desc, &centered_bold)?;
+                    information.write(row, col + 1, key.to_string())?;
+                }
+            }
             row += 1;
         }
-        for (name, key_def) in self.ksf.derived.iter() {
-            information.write_with_format(row, col, name, &centered_bold)?;
-            information.write(row, col + 1, key_def.to_string())?;
-            row += 1;
-        }
+        // for (name, key_def) in self.ksf.derived.iter() {
+        //     information.write_with_format(row, col, name, &centered_bold)?;
+        //     information.write(row, col + 1, key_def.to_string())?;
+        //     row += 1;
+        // }
 
         ////////////////////////////
         // Data Summary Worksheet //
@@ -400,8 +416,8 @@ impl SessionSummary {
         summary.write_with_format(frow + 3, 1, "RPM", &bold)?;
         let mut col = 2;
         let mins_active = self.active_time / 60.0;
-        for (key, count) in self.frequency_data.iter() {
-            summary.write_with_format(frow + 1, col, key.symbol_or_name(), &centered_bold)?;
+        for (key, count) in self.frequency_data.iter().filter(|k| k.0.is_single()) {
+            summary.write_with_format(frow + 1, col, key.to_string(), &centered_bold)?;
             summary.write_with_format(frow + 2, col, *count, &centered)?;
             summary.write_with_format(
                 frow + 3,
@@ -411,17 +427,17 @@ impl SessionSummary {
             )?;
             col += 1;
         }
-        for (name, count) in self.derived_data.iter() {
-            summary.write_with_format(frow + 1, col, name, &centered_bold)?;
-            summary.write_with_format(frow + 2, col, *count, &centered)?;
-            summary.write_with_format(
-                frow + 3,
-                col,
-                (*count as f32) / mins_active,
-                &one_decimal,
-            )?;
-            col += 1;
-        }
+        // for (name, count) in self.derived_data.iter() {
+        //     summary.write_with_format(frow + 1, col, name, &centered_bold)?;
+        //     summary.write_with_format(frow + 2, col, *count, &centered)?;
+        //     summary.write_with_format(
+        //         frow + 3,
+        //         col,
+        //         (*count as f32) / mins_active,
+        //         &one_decimal,
+        //     )?;
+        //     col += 1;
+        // }
 
         //////////////
         // Duration //
@@ -435,8 +451,8 @@ impl SessionSummary {
         let mut col = 2;
         let at = self.active_time;
 
-        for (key, (count, duration)) in self.duration_data.iter() {
-            summary.write_with_format(d_row + 1, col, key.symbol_or_name(), &centered_bold)?;
+        for (key, (count, duration)) in self.duration_data.iter().filter(|k| k.0.is_single()) {
+            summary.write_with_format(d_row + 1, col, key.to_string(), &centered_bold)?;
             summary.write_with_format(d_row + 2, col, *duration, &one_decimal)?;
             summary.write_with_format(d_row + 3, col, *count, &centered)?;
             summary.write_with_format(d_row + 4, col, duration / at, &percentage)?;
@@ -482,23 +498,30 @@ impl SessionSummary {
         let mut rng1: StdRng = make_rng();
         let mut rng2: StdRng = make_rng();
 
-        // let mut frequency: IndexMap<Key, u32> = IndexMap::new();
         let mut fkeys = Vec::new();
         let mut f_rates = Vec::new();
         let (freq, dura) = ksf.freq_and_dura_keys();
-        for k in freq {
-            // frequency.insert(*k, 0);
-            f_rates.push((*k, seeded_rng.random::<f32>()));
-            fkeys.push(*k);
+        for key in freq {
+            match key {
+                AbstractKey::Single(k) => {
+                    f_rates.push((*k, seeded_rng.random::<f32>()));
+                    fkeys.push(*k);
+                }
+                _ => continue,
+            }
         }
         // let mut duration: IndexMap<Key, (u32, f32)> = IndexMap::new();
         let mut dkeys = Vec::new();
         let mut d_rates = Vec::new();
         let mut d_keys_used = HashMap::new();
-        for k in dura {
-            // duration.insert(*k, (0, 0.0));
-            d_rates.push((*k, seeded_rng.random::<f32>()));
-            dkeys.push(*k);
+        for key in dura {
+            match key {
+                AbstractKey::Single(k) => {
+                    d_rates.push((*k, seeded_rng.random::<f32>()));
+                    dkeys.push(*k);
+                }
+                _ => continue,
+            }
         }
 
         // Reciprocal of the average time between keypresses
@@ -547,7 +570,6 @@ impl SessionSummary {
             active_time: rounded_f32(session_time),
             frequency_data: timeline.calculate_frequency_data(&ksf),
             duration_data: timeline.calculate_duration_data(&ksf),
-            derived_data: timeline.caclulate_derived_data(&ksf),
             timeline: timeline.clone(),
             ksf: ksf.clone(),
             client_name: client.name.clone(),
@@ -614,7 +636,6 @@ impl SessionSummary {
                 active_time: session_time,
                 frequency_data: timeline.calculate_frequency_data(&ksf),
                 duration_data: timeline.calculate_duration_data(&ksf),
-                derived_data: timeline.caclulate_derived_data(&ksf),
                 timeline: timeline.clone(),
                 ksf: ksf.clone(),
                 client_name: client.name.clone(),

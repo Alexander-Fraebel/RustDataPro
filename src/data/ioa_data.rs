@@ -1,6 +1,5 @@
-use crate::data::{DataCollectionType, Ksf, SessionSummary};
+use crate::data::{DataCollectionType, Ksf, SessionSummary, derived_key::AbstractKey};
 use anyhow::{Context, Result};
-use egui::Key;
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -36,10 +35,10 @@ impl IoaValues {
 
 /// Summary of IOA data.
 #[derive(Serialize, Deserialize, Clone, Default)]
-pub struct IoaData(IndexMap<Key, IoaValues>);
+pub struct IoaData(IndexMap<AbstractKey, IoaValues>);
 
 impl Deref for IoaData {
-    type Target = IndexMap<Key, IoaValues>;
+    type Target = IndexMap<AbstractKey, IoaValues>;
 
     fn deref(&self) -> &Self::Target {
         &self.0
@@ -59,11 +58,12 @@ impl IoaData {
         let (f, d) = ksf.freq_and_dura_keys();
         for k in f {
             // Total duration is meaningless for frequency keys but we need this for alignment when writing
-            ioa.insert(*k, IoaValues::default());
-            ioa.entry(*k).and_modify(|e| e.total_duration = f32::NAN);
+            ioa.insert(k.clone(), IoaValues::default());
+            ioa.entry(k.clone())
+                .and_modify(|e| e.total_duration = f32::NAN);
         }
         for k in d {
-            ioa.insert(*k, IoaValues::default());
+            ioa.insert(k.clone(), IoaValues::default());
         }
         ioa
     }
