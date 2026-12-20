@@ -8,7 +8,7 @@ use crate::{
     quick_error,
     utils::{text_colors::warning_text, ui_elements::DataProUiElements},
 };
-use anyhow::{Context, Result};
+use anyhow::Result;
 use chrono::Local;
 use egui::{Color32, RichText};
 use rand::RngExt;

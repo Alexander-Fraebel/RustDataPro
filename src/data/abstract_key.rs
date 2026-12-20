@@ -4,6 +4,66 @@ use itertools::Itertools;
 use serde::{Deserialize, Serialize, Serializer};
 use std::{fmt::Display, str::FromStr};
 
+/// KSFs can use only Alphanumeric keys
+pub const ALLOWED_KSF_KEYS: [Key; 36] = [
+    Key::Num0,
+    Key::Num1,
+    Key::Num2,
+    Key::Num3,
+    Key::Num4,
+    Key::Num5,
+    Key::Num6,
+    Key::Num7,
+    Key::Num8,
+    Key::Num9,
+    Key::A,
+    Key::B,
+    Key::C,
+    Key::D,
+    Key::E,
+    Key::F,
+    Key::G,
+    Key::H,
+    Key::I,
+    Key::J,
+    Key::K,
+    Key::L,
+    Key::M,
+    Key::N,
+    Key::O,
+    Key::P,
+    Key::Q,
+    Key::R,
+    Key::S,
+    Key::T,
+    Key::U,
+    Key::V,
+    Key::W,
+    Key::X,
+    Key::Y,
+    Key::Z,
+];
+
+fn key_parse_error(variant: &str, value: &str) -> String {
+    format!(
+        "unable to make a `{}` key from the text `{}` it may contain an error",
+        variant, value
+    )
+}
+
+pub fn parse_and_validate_key(s: &str, variant: &str) -> anyhow::Result<Key> {
+    let trimmed = s.trim();
+    let k = Key::from_name(trimmed).context(key_parse_error(variant, trimmed))?;
+    if ALLOWED_KSF_KEYS.contains(&k) {
+        Err(anyhow::anyhow!(
+            "`{}` is not an allowed Key, only letters and numbers are allowed",
+            trimmed
+        ))
+    } else {
+        Ok(k)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
 #[serde(try_from = "String")]
 pub enum AbstractKey {
@@ -57,13 +117,6 @@ impl AbstractKey {
     }
 }
 
-fn key_parse_error(variant: &str, value: &str) -> String {
-    format!(
-        "unable to make a `{}` key from the text `{}` it may contain an error",
-        variant, value
-    )
-}
-
 impl FromStr for AbstractKey {
     type Err = anyhow::Error;
 
@@ -72,15 +125,15 @@ impl FromStr for AbstractKey {
             let terms = s.split("+");
             let mut keys = Vec::new();
             for key in terms {
-                keys.push(Key::from_name(key.trim()).context(key_parse_error("Sum", s))?);
+                keys.push(parse_and_validate_key(key, "Sum")?);
             }
             return Ok(Self::Sum(keys));
         } else if s.contains("not during") {
             match s.split_once("not during") {
                 Some((l, r)) => {
                     return Ok(Self::NotDuring(
-                        Key::from_name(l.trim()).context(key_parse_error("NotDuring", s))?,
-                        Key::from_name(r.trim()).context(key_parse_error("NotDuring", s))?,
+                        parse_and_validate_key(l, "NotDuring")?,
+                        parse_and_validate_key(r, "NotDuring")?,
                     ));
                 }
                 None => unreachable!("no `not during` found in NotDuring"),
@@ -89,16 +142,14 @@ impl FromStr for AbstractKey {
             match s.split_once("during") {
                 Some((l, r)) => {
                     return Ok(Self::During(
-                        Key::from_name(l.trim()).context(key_parse_error("During", s))?,
-                        Key::from_name(r.trim()).context(key_parse_error("During", s))?,
+                        parse_and_validate_key(l, "During")?,
+                        parse_and_validate_key(r, "During")?,
                     ));
                 }
                 None => unreachable!("no `during` found in During"),
             }
         } else {
-            Ok(Self::Single(
-                Key::from_name(s.trim()).context(key_parse_error("Single", s))?,
-            ))
+            Ok(Self::Single(parse_and_validate_key(s, "Single")?))
         }
     }
 }

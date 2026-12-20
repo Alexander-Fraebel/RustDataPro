@@ -11,46 +11,6 @@ use std::{
 
 use crate::data::abstract_key::AbstractKey;
 
-/// KSFs can use only Alphanumeric keys
-pub const ALLOWED_KSF_KEYS: [Key; 36] = [
-    Key::Num0,
-    Key::Num1,
-    Key::Num2,
-    Key::Num3,
-    Key::Num4,
-    Key::Num5,
-    Key::Num6,
-    Key::Num7,
-    Key::Num8,
-    Key::Num9,
-    Key::A,
-    Key::B,
-    Key::C,
-    Key::D,
-    Key::E,
-    Key::F,
-    Key::G,
-    Key::H,
-    Key::I,
-    Key::J,
-    Key::K,
-    Key::L,
-    Key::M,
-    Key::N,
-    Key::O,
-    Key::P,
-    Key::Q,
-    Key::R,
-    Key::S,
-    Key::T,
-    Key::U,
-    Key::V,
-    Key::W,
-    Key::X,
-    Key::Y,
-    Key::Z,
-];
-
 /// A single Keyboard Setup File.
 /// List of frequency keybinds and duration keybinds.
 #[derive(Serialize, Deserialize, Default, Debug, Clone, PartialEq, Eq)]

@@ -158,11 +158,7 @@ impl Timeline {
         let mut key_on = false;
         for (k, _) in self.iter() {
             if k == d {
-                if key_on {
-                    key_on = false;
-                } else {
-                    key_on = true;
-                }
+                key_on = !key_on;
             }
             if k == f {
                 if key_on {
@@ -181,11 +177,7 @@ impl Timeline {
         let mut key_off = true;
         for (k, _) in self.iter() {
             if k == d {
-                if key_off {
-                    key_off = true;
-                } else {
-                    key_off = false;
-                }
+                key_off = !key_off;
             }
             if k == f {
                 if key_off {
@@ -195,6 +187,42 @@ impl Timeline {
         }
 
         count
+    }
+
+    /// Assumes that l and r are both duration keys. Determines how many seconds of overlap there are.
+    pub fn dura_overlap(&self, l: &Key, r: &Key) -> f32 {
+        let mut duration = 0.0;
+
+        let mut l_on = false;
+        let mut r_on = false;
+        for (k, t) in self.iter() {
+            if k == l {
+                l_on = !l_on;
+            }
+            if k == r {
+                r_on = !r_on;
+            }
+        }
+
+        duration
+    }
+
+    /// Assumes that l and r are both duration keys. Determines how many seconds of overlap there are.
+    pub fn dura_not_overlap(&self, l: &Key, r: &Key) -> f32 {
+        let mut duration = 0.0;
+
+        let mut l_on = false;
+        let mut r_on = false;
+        for (k, _) in self.iter() {
+            if k == l {
+                l_on = !l_on;
+            }
+            if k == r {
+                r_on = !r_on;
+            }
+        }
+
+        duration
     }
 
     /// Summary of the frequency keys in the Ksf.
@@ -241,8 +269,12 @@ impl Timeline {
                     }
                     map.insert(key.clone(), (sum_count, sum_time));
                 }
-                AbstractKey::During(key, key1) => todo!("duration overlap not handled yet"),
-                AbstractKey::NotDuring(key, key1) => todo!("duration non-overlap not handled yet"),
+                AbstractKey::During(l, r) => {
+                    map.insert(key.clone(), (u32::MAX, self.dura_overlap(l, r)));
+                }
+                AbstractKey::NotDuring(l, r) => {
+                    map.insert(key.clone(), (u32::MAX, self.dura_not_overlap(l, r)));
+                }
             }
         }
         map
