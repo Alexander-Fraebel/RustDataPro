@@ -557,10 +557,8 @@ impl DataPro {
 
                 self.ioa_page.prepare(self.path_to_session_records_dir());
 
-                if cfg!(debug_assertions) {
-                    self.data.session.data_collector = String::from("EXAMPLE");
-                    self.data.session.therapist = String::from("EXAMPLE");
-                }
+                self.data.session.data_collector = self.config.last_data_collector.clone();
+                self.data.session.therapist = self.config.last_therapist.clone();
 
                 self.data.update_misconfigurations()
             }

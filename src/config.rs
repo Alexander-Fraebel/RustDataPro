@@ -3,6 +3,7 @@ use crate::{
     utils::{overwrite_file, windows_error_dialog},
 };
 use anyhow::{Context, Result};
+use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use std::{
     fs::File,
@@ -15,7 +16,14 @@ pub const KSF_FILE_NAME: &'static str = "ksf_data.txt";
 pub const CONFIG_FILE_NAME: &'static str = "config.json";
 pub const SESSION_DATA_FOLDER_NAME: &'static str = "Session Records";
 pub const IOA_DATA_FOLDER_NAME: &'static str = "IOA Data";
-pub const DATE_FORMAT: &'static str = "%m-%d-%Y";
+pub const DATE_FORMAT: &'static str = "%m/%d/%Y";
+pub const ALT_DATE_FORMAT: &'static str = "%m-%d-%Y";
+
+pub fn try_parse_date(s: &str) -> Result<NaiveDate> {
+    NaiveDate::parse_from_str(s, DATE_FORMAT)
+        .or_else(|_| NaiveDate::parse_from_str(s, ALT_DATE_FORMAT))
+        .context("unable to parse date")
+}
 
 pub fn path_to_config_file() -> Result<PathBuf> {
     Ok(std::env::current_dir()

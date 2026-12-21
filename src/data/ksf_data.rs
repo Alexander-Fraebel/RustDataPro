@@ -166,14 +166,17 @@ impl Ksf {
         }
     }
 
-    pub fn example() -> Ksf {
+    pub fn example1() -> Ksf {
         let mut k = Ksf::default();
         for (def, name) in [
             ("A", "Aggression"),
             ("D", "Disruption"),
-            ("S", "SIB"),
+            ("S", "Self Injury"),
             ("M", "Mand"),
+            ("L", "LoudVoc"),
             ("A+D+S", "CDB"),
+            ("S during K", "PlaySIB"),
+            ("S not during K", "NonPlaySIB"),
         ] {
             k.freq
                 .insert(AbstractKey::try_from(def).unwrap(), String::from(name));
@@ -184,7 +187,36 @@ impl Ksf {
             ("4", "Sr+"),
             ("5", "Sdelta"),
             ("J", "Stereotypy"),
+            ("J during K", "PlayStere"),
+            ("J during 5", "WorkStere"),
         ] {
+            k.dura
+                .insert(AbstractKey::try_from(def).unwrap(), String::from(name));
+        }
+
+        k
+    }
+
+    pub fn example2() -> Ksf {
+        let mut k = Ksf::default();
+        for (def, name) in [
+            ("Q", "Question Given"),
+            ("R", "Relevant Answer"),
+            ("I", "Irrelevant Answer"),
+            ("N", "No Response"),
+            ("L", "LoudVoc"),
+            ("S", "Swearing"),
+            ("M", "Mand"),
+            ("R+I", "Total Responses"),
+            ("L+S", "InappVoc"),
+            ("M during 1", "Work Mands"),
+            ("M not during 1", "NonWork Mands"),
+        ] {
+            k.freq
+                .insert(AbstractKey::try_from(def).unwrap(), String::from(name));
+        }
+
+        for (def, name) in [("1", "Work"), ("2", "Break"), ("3", "Play")] {
             k.dura
                 .insert(AbstractKey::try_from(def).unwrap(), String::from(name));
         }
@@ -228,7 +260,8 @@ impl KsfsData {
 
     pub fn example() -> KsfsData {
         let mut data = KsfsData::default();
-        data.insert(String::from("Example"), Ksf::example());
+        data.insert(String::from("SevereBx"), Ksf::example1());
+        data.insert(String::from("SkillAcc"), Ksf::example2());
         data
     }
 

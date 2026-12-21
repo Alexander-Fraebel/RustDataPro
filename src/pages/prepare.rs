@@ -46,7 +46,7 @@ pub fn client_prep_controls(app: &mut DataPro, ui: &mut egui::Ui) {
             ui.end_row();
 
             // Saved to client file.
-            ui.label("Date of Admission\n(MM-DD-YYYY)");
+            ui.label("Date of Admission\n(MM/DD/YYYY)");
             if app.prep_session.edit_doa {
                 let doa = ui.add(egui::TextEdit::singleline(
                     &mut app.data.client.date_of_admission,
@@ -57,8 +57,8 @@ pub fn client_prep_controls(app: &mut DataPro, ui: &mut egui::Ui) {
                 if doa.changed() {
                     check_if_session_can_start = true;
                 }
-                // The rest of these are non-editable display versions of the DOA
             } else {
+                // The rest of these are non-editable display versions of the DOA
                 match app.data.client.days_since_admission() {
                     Ok(n) => {
                         // emphasize negative DOA with red text

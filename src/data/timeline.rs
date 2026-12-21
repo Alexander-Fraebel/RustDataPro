@@ -1,8 +1,8 @@
+use super::abstract_key::AbstractKey;
 use crate::{
     data::{Ksf, OneDecimal},
     utils::rounded_f32,
 };
-
 use anyhow::{Context, Result};
 use egui::Key;
 use indexmap::IndexMap;
@@ -16,8 +16,6 @@ use std::{
     ops::{Deref, DerefMut},
     path::Path,
 };
-
-use super::abstract_key::AbstractKey;
 
 fn serialize_timeline<S>(items: &[(Key, f32)], serializer: S) -> Result<S::Ok, S::Error>
 where
@@ -46,9 +44,8 @@ where
             let mut out = Vec::with_capacity(seq.size_hint().unwrap_or(0));
 
             while let Some((name, value)) = seq.next_element::<(String, f32)>()? {
-                let key = Key::from_name(&name).ok_or_else(|| {
-                    de::Error::custom(format!("unknown egui::Key name: {name:?}"))
-                })?;
+                let key = Key::from_name(&name)
+                    .ok_or_else(|| de::Error::custom(format!("unknown Key name: {name:?}")))?;
                 out.push((key, value));
             }
 
@@ -94,7 +91,7 @@ impl Timeline {
                 .context("invalid line found when creating Timeline, missing comma")?;
 
             let key = Key::from_name(k.trim()).context(format!(
-                "invalid key name {} found when creating Timeline",
+                "invalid key name `{}` found when creating Timeline",
                 k.trim(),
             ))?;
 
@@ -117,8 +114,8 @@ impl Timeline {
     /// Marge another Timeline to this one, assuming that it begins immediately after this one ends.
     pub fn merge(&mut self, other: &Timeline) {
         let offset = self.last().unwrap_or(&(Key::Space, 0.0)).1;
-        for item in other.iter() {
-            self.push((item.0, item.1 + offset));
+        for (key, time) in other.iter() {
+            self.push((*key, time + offset));
         }
     }
 
@@ -189,10 +186,12 @@ impl Timeline {
         count
     }
 
-    /// Assumes that l and r are both duration keys. Determines how many seconds of overlap there are.
+    /// Assumes that l and r are both duration keys. Determines how many seconds of overlap there are for l and r.
+    /// This is commutative.
     pub fn dura_overlap(&self, l: &Key, r: &Key) -> f32 {
         let mut duration = 0.0;
 
+        let mut last_started = 0.0;
         let mut l_on = false;
         let mut r_on = false;
         for (k, t) in self.iter() {
@@ -202,23 +201,36 @@ impl Timeline {
             if k == r {
                 r_on = !r_on;
             }
+            if l_on && r_on {
+                last_started = *t;
+            } else {
+                duration += t - last_started;
+            }
         }
 
         duration
     }
 
-    /// Assumes that l and r are both duration keys. Determines how many seconds of overlap there are.
+    /// Assumes that l and r are both duration keys. Determines how many seconds l was on while r was NOT on.
+    /// This is not commutative.
     pub fn dura_not_overlap(&self, l: &Key, r: &Key) -> f32 {
         let mut duration = 0.0;
 
+        let mut last_started = 0.0;
         let mut l_on = false;
         let mut r_on = false;
-        for (k, _) in self.iter() {
+        for (k, t) in self.iter() {
             if k == l {
                 l_on = !l_on;
             }
             if k == r {
                 r_on = !r_on;
+            }
+            if l_on && r_on {
+                duration += t - last_started;
+            }
+            if l_on ^ r_on {
+                last_started = *t;
             }
         }
 
@@ -246,6 +258,7 @@ impl Timeline {
                 AbstractKey::NotDuring(f, d) => {
                     map.insert(key.clone(), self.freq_not_during_dura(f, d));
                 }
+                AbstractKey::Ratio(n, d) => todo!("how to handle ratio values is not decided"),
             }
         }
         map
@@ -270,11 +283,12 @@ impl Timeline {
                     map.insert(key.clone(), (sum_count, sum_time));
                 }
                 AbstractKey::During(l, r) => {
-                    map.insert(key.clone(), (u32::MAX, self.dura_overlap(l, r)));
+                    map.insert(key.clone(), (u32::MAX, self.dura_overlap(l, r))); // u32::MAX to make accidental use of the count obvious
                 }
                 AbstractKey::NotDuring(l, r) => {
-                    map.insert(key.clone(), (u32::MAX, self.dura_not_overlap(l, r)));
+                    map.insert(key.clone(), (u32::MAX, self.dura_not_overlap(l, r))); // u32::MAX to make accidental use of the count obvious
                 }
+                AbstractKey::Ratio(n, d) => todo!("how to handle ratio values is not decided"),
             }
         }
         map

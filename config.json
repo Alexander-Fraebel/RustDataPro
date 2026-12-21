@@ -1,4 +1,6 @@
 {
-  "zoom": 1.6,
-  "root_dir": "C:\\DataProClients"
+  "zoom": 1.5,
+  "root_dir": "C:\\DataProClients",
+  "last_therapist": "TH",
+  "last_data_collector": "DA"
 }

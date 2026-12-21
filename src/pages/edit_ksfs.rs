@@ -1,6 +1,6 @@
 use crate::{
     app::DataPro,
-    data::{ALLOWED_KSF_KEYS, ClientAndSessionInfo, Ksf, KsfsData, abstract_key::AbstractKey},
+    data::{ClientAndSessionInfo, Ksf, KsfsData, abstract_key::AbstractKey},
     quick_error,
     utils::{
         are_you_sure_dialog, overwrite_file, ui_elements::DataProUiElements, windows_error_dialog,
@@ -25,7 +25,7 @@ fn entry_row(ui: &mut egui::Ui, string: &mut String, changes_made: &mut bool, la
     if ui
         .add(
             egui::TextEdit::multiline(string)
-                .hint_text(RichText::from("A = Name\nB = Name\n...").monospace())
+                .hint_text(RichText::from("A = Name1\nB = Name2\nA+B = Name3\n...").monospace())
                 .font(TextStyle::Monospace),
         )
         .changed()

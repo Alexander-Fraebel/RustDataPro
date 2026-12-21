@@ -54,7 +54,7 @@ fn key_parse_error(variant: &str, value: &str) -> String {
 pub fn parse_and_validate_key(s: &str, variant: &str) -> anyhow::Result<Key> {
     let trimmed = s.trim();
     let k = Key::from_name(trimmed).context(key_parse_error(variant, trimmed))?;
-    if ALLOWED_KSF_KEYS.contains(&k) {
+    if !ALLOWED_KSF_KEYS.contains(&k) {
         Err(anyhow::anyhow!(
             "`{}` is not an allowed Key, only letters and numbers are allowed",
             trimmed
@@ -71,10 +71,7 @@ pub enum AbstractKey {
     Sum(Vec<Key>),
     During(Key, Key),
     NotDuring(Key, Key),
-    // Backspace,
-    // Start,
-    // End,
-    // Pause,
+    Ratio(Key, Key),
 }
 
 impl Display for AbstractKey {
@@ -99,10 +96,10 @@ impl Display for AbstractKey {
                     key1.symbol_or_name(),
                     key2.symbol_or_name()
                 )
-            } // AbstractKey::Backspace => write!(f, "BS"),
-              // AbstractKey::Start => write!(f, "ST"),
-              // AbstractKey::End => write!(f, "ET"),
-              // AbstractKey::Pause => write!(f, "PT"),
+            }
+            AbstractKey::Ratio(key1, key2) => {
+                write!(f, "{} / {}", key1.symbol_or_name(), key2.symbol_or_name())
+            }
         }
     }
 }
@@ -111,9 +108,12 @@ impl AbstractKey {
     pub fn is_single(&self) -> bool {
         match self {
             Self::Single(_) => true,
-            //| Self::Backspace | Self::Start | Self::End | Self::Pause => true,
-            AbstractKey::Sum(_) | AbstractKey::During(_, _) | AbstractKey::NotDuring(_, _) => false,
+            _ => false,
         }
+    }
+
+    pub fn is_derived(&self) -> bool {
+        !self.is_single()
     }
 }
 
@@ -128,7 +128,7 @@ impl FromStr for AbstractKey {
                 keys.push(parse_and_validate_key(key, "Sum")?);
             }
             return Ok(Self::Sum(keys));
-        } else if s.contains("not during") {
+        } else {
             match s.split_once("not during") {
                 Some((l, r)) => {
                     return Ok(Self::NotDuring(
@@ -136,20 +136,24 @@ impl FromStr for AbstractKey {
                         parse_and_validate_key(r, "NotDuring")?,
                     ));
                 }
-                None => unreachable!("no `not during` found in NotDuring"),
+                None => match s.split_once("during") {
+                    Some((l, r)) => {
+                        return Ok(Self::During(
+                            parse_and_validate_key(l, "During")?,
+                            parse_and_validate_key(r, "During")?,
+                        ));
+                    }
+                    None => match s.split_once("/") {
+                        Some((l, r)) => {
+                            return Ok(Self::Ratio(
+                                parse_and_validate_key(l, "Ratio")?,
+                                parse_and_validate_key(r, "Ratio")?,
+                            ));
+                        }
+                        None => Ok(Self::Single(parse_and_validate_key(s, "Single")?)),
+                    },
+                },
             }
-        } else if s.contains("during") {
-            match s.split_once("during") {
-                Some((l, r)) => {
-                    return Ok(Self::During(
-                        parse_and_validate_key(l, "During")?,
-                        parse_and_validate_key(r, "During")?,
-                    ));
-                }
-                None => unreachable!("no `during` found in During"),
-            }
-        } else {
-            Ok(Self::Single(parse_and_validate_key(s, "Single")?))
         }
     }
 }

@@ -14,7 +14,7 @@ use egui::{Color32, RichText};
 use rand::RngExt;
 use std::{
     fs::File,
-    io::{BufWriter, Write},
+    io::Write,
     path::{Path, PathBuf},
 };
 
@@ -37,13 +37,24 @@ impl CreateClient {
         *self = Self::default()
     }
 
-    fn create_new_client_folder(&mut self, root_directory: &PathBuf) -> Result<()> {
-        let client_path = Path::new(root_directory).join(self.client.id.to_string());
+    fn create_new_client_folder(&mut self, root_directory: &PathBuf, example: bool) -> Result<()> {
+        let ksf = if example {
+            KsfsData::example()
+        } else {
+            KsfsData::default()
+        };
+        let assessments = if example {
+            AssessmentsData::example()
+        } else {
+            AssessmentsData::default()
+        };
+        let client = if example {
+            &ClientInfo::example()
+        } else {
+            &self.client
+        };
 
-        // Do these first to catch errors before any files and folders are created.
-        let ksf = KsfsData::example().to_json()?;
-        let assessments = AssessmentsData::example();
-        let client = self.client.to_json()?;
+        let client_path = Path::new(root_directory).join(client.id.to_string());
 
         // Create a new directory for the client inside the root
         std::fs::create_dir(&client_path)?;
@@ -55,10 +66,8 @@ impl CreateClient {
         std::fs::create_dir(Path::new(&client_path.join(IOA_DATA_FOLDER_NAME)))?;
 
         // Create the client file inside the new directory, title it client_data.txt
-        let mut writer = BufWriter::new(File::create_new(Path::new(
-            &client_path.join(CLIENT_DATA_FILE_NAME),
-        ))?);
-        writer.write_all(client.as_bytes())?;
+        let mut writer = File::create_new(Path::new(&client_path.join(CLIENT_DATA_FILE_NAME)))?;
+        writer.write_all(client.to_json()?.as_bytes())?;
         writer.flush()?;
 
         // Create a default assessments file with an FA and conditions
@@ -81,7 +90,7 @@ impl CreateClient {
 
         // Create a template KSFs file
         let mut writer = File::create_new(Path::new(&client_path.join(KSF_FILE_NAME)))?;
-        writer.write_all(ksf.as_bytes())?;
+        writer.write_all(ksf.to_json()?.as_bytes())?;
         writer.flush()?;
 
         Ok(())
@@ -115,7 +124,7 @@ impl DataPro {
                     }
                     ui.end_row();
 
-                    ui.label("Client Name (optional)");
+                    ui.label("Client Name");
                     if ui
                         .text_edit_singleline(&mut self.new_client_page.client.name)
                         .changed()
@@ -142,7 +151,7 @@ impl DataPro {
                     }
                     ui.end_row();
 
-                    ui.label("Date of Admission\n(MM-DD-YYYY)");
+                    ui.label("Date of Admission\n(MM/DD/YYYY)");
                     if ui
                         .text_edit_singleline(&mut self.new_client_page.client.date_of_admission)
                         .changed()
@@ -167,23 +176,30 @@ impl DataPro {
                 });
 
             ui.add_enabled_ui(
-                !self.new_client_page.client.mandatory_creation_fields_set(),
+                self.new_client_page.client.mandatory_creation_fields_set(),
                 |ui| {
                     if ui
                         .large_green_button("SAVE")
-                        .on_disabled_hover_text("all fields other than Client Name are required")
+                        .on_disabled_hover_text("Client ID and Date of Admission are required")
                         .clicked()
                     {
                         self.new_client_page.client.trim_all_fields();
                         quick_error!(
                             self.new_client_page
-                                .create_new_client_folder(&self.root_directory)
+                                .create_new_client_folder(&self.root_directory, false)
                         );
                         self.new_client_page.created = true;
                     }
                 },
             );
-            ui.add_space(5.0);
+            ui.add_space(15.0);
+            if ui.button("Create Example Client").clicked() {
+                quick_error!(
+                    self.new_client_page
+                        .create_new_client_folder(&self.root_directory, true)
+                );
+                self.new_client_page.created = true;
+            }
 
             if self.new_client_page.created {
                 ui.monospace(

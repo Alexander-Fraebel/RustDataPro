@@ -28,7 +28,7 @@ impl Assessment {
         self.conditions.first()
     }
 
-    crate::to_and_from_json!(self, "Assessment");
+    crate::to_and_from_json!(self, "Functional Assessment");
 
     pub fn example() -> Self {
         serde_json::from_str(

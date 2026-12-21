@@ -1,9 +1,9 @@
 use anyhow::{Context, Result};
-use chrono::{Datelike, Local, NaiveDate};
+use chrono::{Datelike, Local};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
-use crate::config::DATE_FORMAT;
+use crate::config::try_parse_date;
 
 /// Client information that persists between sessions.
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -21,7 +21,7 @@ pub struct ClientInfo {
 impl ClientInfo {
     /// Number of days since admission.
     pub fn days_since_admission(&self) -> Result<i32> {
-        let x = NaiveDate::parse_from_str(&self.date_of_admission, DATE_FORMAT)?.num_days_from_ce();
+        let x = try_parse_date(&self.date_of_admission)?.num_days_from_ce();
         Ok(Local::now().date_naive().num_days_from_ce() - x)
     }
 
@@ -36,11 +36,20 @@ impl ClientInfo {
     }
 
     pub fn mandatory_creation_fields_set(&self) -> bool {
-        !(self.id.is_empty()
-            || self.case_manager.is_empty()
-            || self.primary_therapist.is_empty()
-            || self.date_of_admission.is_empty()
-            || self.location.is_empty())
+        !self.id.is_empty() && !self.date_of_admission.is_empty()
+    }
+
+    pub fn example() -> Self {
+        Self {
+            name: String::from("name"),
+            id: String::from("123456789"),
+            case_manager: String::from("case_manager"),
+            primary_therapist: String::from("primary_therapist"),
+            date_of_admission: String::from("1-1-2026"),
+            location: String::from("location"),
+            ksfs_path: String::new(),
+            assessments_path: String::new(),
+        }
     }
 
     crate::to_and_from_json!(self, "ClientInfo");
