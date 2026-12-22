@@ -18,8 +18,18 @@ use serde::{Deserialize, Serialize, Serializer};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-fn serialize_duration_data<S>(
-    map: &IndexMap<AbstractKey, (u32, f32)>,
+fn serialize_freq_data<S>(
+    map: &IndexMap<AbstractKey, f32>,
+    serializer: S,
+) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+{
+    serializer.collect_map(map.iter().map(|(k, val)| (k, (OneDecimal(*val)))))
+}
+
+fn serialize_dura_data<S>(
+    map: &IndexMap<AbstractKey, (f32, f32)>,
     serializer: S,
 ) -> Result<S::Ok, S::Error>
 where
@@ -27,7 +37,7 @@ where
 {
     serializer.collect_map(
         map.iter()
-            .map(|(k, (count, val))| (k, (count, OneDecimal(*val)))),
+            .map(|(k, (count, val))| (k, (OneDecimal(*count), OneDecimal(*val)))),
     )
 }
 
@@ -51,9 +61,10 @@ pub struct SessionSummary {
     pub active_time: f32,
     #[serde(serialize_with = "serialize_one_decimal")]
     pub pause_time: f32,
-    pub frequency_data: IndexMap<AbstractKey, u32>,
-    #[serde(serialize_with = "serialize_duration_data")]
-    pub duration_data: IndexMap<AbstractKey, (u32, f32)>,
+    #[serde(serialize_with = "serialize_freq_data")]
+    pub frequency_data: IndexMap<AbstractKey, f32>,
+    #[serde(serialize_with = "serialize_dura_data")]
+    pub duration_data: IndexMap<AbstractKey, (f32, f32)>,
     pub ksf: Ksf,
     // Session information
     pub session_start_time: String,
@@ -418,12 +429,7 @@ impl SessionSummary {
         for (key, count) in self.frequency_data.iter().filter(|k| k.0.is_single()) {
             summary.write_with_format(frow + 1, col, key.to_string(), &centered_bold)?;
             summary.write_with_format(frow + 2, col, *count, &centered)?;
-            summary.write_with_format(
-                frow + 3,
-                col,
-                (*count as f32) / mins_active,
-                &one_decimal,
-            )?;
+            summary.write_with_format(frow + 3, col, *count / mins_active, &one_decimal)?;
             col += 1;
         }
         // for (name, count) in self.derived_data.iter() {

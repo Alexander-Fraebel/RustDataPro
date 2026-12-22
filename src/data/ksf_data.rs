@@ -123,7 +123,7 @@ impl Ksf {
             &self
                 .freq
                 .iter()
-                .map(|(k, d)| format!("  {}, {d}", k))
+                .map(|(k, d)| format!("  {} = {d}", k))
                 .join("\n"),
         );
         out
@@ -136,7 +136,7 @@ impl Ksf {
             &self
                 .dura
                 .iter()
-                .map(|(k, d)| format!("  {}, {d}", k))
+                .map(|(k, d)| format!("  {} = {d}", k))
                 .join("\n"),
         );
         out

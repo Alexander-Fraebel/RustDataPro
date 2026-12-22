@@ -315,7 +315,7 @@ impl CollatePage {
                             buf.as_os_str().to_string_lossy()
                         ));
                     } else {
-                        let count = *result.frequency_data.get(key).unwrap() as f32;
+                        let count = *result.frequency_data.get(key).unwrap();
                         data_page.write(row, col, count)?;
                         col += 1;
                     }

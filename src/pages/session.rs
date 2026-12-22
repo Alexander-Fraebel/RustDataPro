@@ -295,15 +295,15 @@ impl DataPro {
         // Load the summary information that is known without calculations.
         let mut output_data = self.blank_session_results();
 
-        let mut freq_data: IndexMap<AbstractKey, u32> = IndexMap::new();
+        let mut freq_data: IndexMap<AbstractKey, f32> = IndexMap::new();
         for (t, k, _desc) in self.session.freq_keys.iter() {
-            freq_data.insert(AbstractKey::Single(k.clone()), *t);
+            freq_data.insert(AbstractKey::Single(k.clone()), *t as f32);
         }
-        let mut dura_data: IndexMap<AbstractKey, (u32, f32)> = IndexMap::new();
+        let mut dura_data: IndexMap<AbstractKey, (f32, f32)> = IndexMap::new();
         for (t, bouts, k, _desc) in self.session.dura_keys.iter() {
             dura_data.insert(
                 AbstractKey::Single(k.clone()),
-                (*bouts, rounded_f32(t.active_time())),
+                (*bouts as f32, rounded_f32(t.active_time())),
             );
         }
 

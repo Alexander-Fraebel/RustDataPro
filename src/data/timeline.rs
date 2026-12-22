@@ -34,7 +34,7 @@ where
         type Value = Vec<(Key, f32)>;
 
         fn expecting(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-            f.write_str("a sequence of [key_name, f32] pairs")
+            f.write_str("a sequence of Key, f32 pairs")
         }
 
         fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
@@ -44,7 +44,7 @@ where
             let mut out = Vec::with_capacity(seq.size_hint().unwrap_or(0));
 
             while let Some((name, value)) = seq.next_element::<(String, f32)>()? {
-                let key = Key::from_name(&name)
+                let key = Key::from_name(name.trim())
                     .ok_or_else(|| de::Error::custom(format!("unknown Key name: {name:?}")))?;
                 out.push((key, value));
             }
@@ -88,10 +88,10 @@ impl Timeline {
         for line in s.lines() {
             let (k, time) = line
                 .split_once(",")
-                .context("invalid line found when creating Timeline, missing comma")?;
+                .context("invalid line found when reading Timeline, missing comma")?;
 
             let key = Key::from_name(k.trim()).context(format!(
-                "invalid key name `{}` found when creating Timeline",
+                "invalid key name `{}` found when reading Timeline",
                 k.trim(),
             ))?;
 
@@ -103,9 +103,10 @@ impl Timeline {
 
             out.push((
                 key,
-                time.trim()
-                    .parse()
-                    .context("invalid time value found when creating timeline")?,
+                time.trim().parse().context(format!(
+                    "invalid time value `{}` found when reading Timeline",
+                    time.trim()
+                ))?,
             ));
         }
         Ok(out)
@@ -124,7 +125,7 @@ impl Timeline {
     }
 
     /// Calculate how many time a key was pressed and the total time that key was on, assuming it was off at the start of session.
-    pub fn key_statistics(&self, key: Key) -> (u32, f32) {
+    pub fn key_statistics(&self, key: Key) -> (f32, f32) {
         let mut duration = 0.0;
         let mut count = 0;
         let mut last_click = 0.0;
@@ -145,11 +146,11 @@ impl Timeline {
         if key_on {
             duration += self.total_time() - last_click;
         }
-        (count, rounded_f32(duration))
+        (count as f32, rounded_f32(duration))
     }
 
     /// Assumes that f is a frequency key and d is a duration key. Counts how many times f was clicked while d was on.
-    pub fn freq_during_dura(&self, f: &Key, d: &Key) -> u32 {
+    pub fn freq_during_dura(&self, f: &Key, d: &Key) -> f32 {
         let mut count = 0;
 
         let mut key_on = false;
@@ -164,11 +165,11 @@ impl Timeline {
             }
         }
 
-        count
+        count as f32
     }
 
     /// Assumes that f is a frequency key and d is a duration key. Counts how many times f was clicked while d was off.
-    pub fn freq_not_during_dura(&self, f: &Key, d: &Key) -> u32 {
+    pub fn freq_not_during_dura(&self, f: &Key, d: &Key) -> f32 {
         let mut count = 0;
 
         let mut key_off = true;
@@ -183,7 +184,7 @@ impl Timeline {
             }
         }
 
-        count
+        count as f32
     }
 
     /// Assumes that l and r are both duration keys. Determines how many seconds of overlap there are for l and r.
@@ -237,8 +238,14 @@ impl Timeline {
         duration
     }
 
+    pub fn calculate_ratio(&self, n: &Key, d: &Key) -> f32 {
+        let num = self.key_statistics(*n).0;
+        let den = self.key_statistics(*d).0;
+        num / den
+    }
+
     /// Summary of the frequency keys in the Ksf.
-    pub fn calculate_frequency_data(&self, ksf: &Ksf) -> IndexMap<AbstractKey, u32> {
+    pub fn calculate_frequency_data(&self, ksf: &Ksf) -> IndexMap<AbstractKey, f32> {
         let mut map = IndexMap::new();
         for key in ksf.freq_keys() {
             match key {
@@ -246,7 +253,7 @@ impl Timeline {
                     map.insert(key.clone(), self.key_statistics(*k).0);
                 }
                 AbstractKey::Sum(items) => {
-                    let mut sum = 0;
+                    let mut sum = 0.0;
                     for item in items {
                         sum += self.key_statistics(*item).0;
                     }
@@ -258,14 +265,16 @@ impl Timeline {
                 AbstractKey::NotDuring(f, d) => {
                     map.insert(key.clone(), self.freq_not_during_dura(f, d));
                 }
-                AbstractKey::Ratio(n, d) => todo!("how to handle ratio values is not decided"),
+                AbstractKey::Ratio(n, d) => {
+                    map.insert(key.clone(), self.calculate_ratio(n, d));
+                }
             }
         }
         map
     }
 
     /// Summary of the duration keys in the Ksf.
-    pub fn calculate_duration_data(&self, ksf: &Ksf) -> IndexMap<AbstractKey, (u32, f32)> {
+    pub fn calculate_duration_data(&self, ksf: &Ksf) -> IndexMap<AbstractKey, (f32, f32)> {
         let mut map = IndexMap::new();
         for key in ksf.dura_keys() {
             match key {
@@ -273,7 +282,7 @@ impl Timeline {
                     map.insert(key.clone(), self.key_statistics(*k));
                 }
                 AbstractKey::Sum(items) => {
-                    let mut sum_count = 0;
+                    let mut sum_count = 0.0;
                     let mut sum_time = 0.0;
                     for item in items {
                         let stats = self.key_statistics(*item);
@@ -283,12 +292,14 @@ impl Timeline {
                     map.insert(key.clone(), (sum_count, sum_time));
                 }
                 AbstractKey::During(l, r) => {
-                    map.insert(key.clone(), (u32::MAX, self.dura_overlap(l, r))); // u32::MAX to make accidental use of the count obvious
+                    map.insert(key.clone(), (f32::NAN, self.dura_overlap(l, r)));
                 }
                 AbstractKey::NotDuring(l, r) => {
-                    map.insert(key.clone(), (u32::MAX, self.dura_not_overlap(l, r))); // u32::MAX to make accidental use of the count obvious
+                    map.insert(key.clone(), (f32::NAN, self.dura_not_overlap(l, r)));
                 }
-                AbstractKey::Ratio(n, d) => todo!("how to handle ratio values is not decided"),
+                AbstractKey::Ratio(n, d) => {
+                    map.insert(key.clone(), (f32::NAN, self.calculate_ratio(n, d)));
+                }
             }
         }
         map

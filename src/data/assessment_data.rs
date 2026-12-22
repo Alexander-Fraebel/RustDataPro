@@ -28,24 +28,26 @@ impl Assessment {
         self.conditions.first()
     }
 
-    crate::to_and_from_json!(self, "Functional Assessment");
-
-    pub fn example() -> Self {
-        serde_json::from_str(
-            r#"{
-                "session": 1,
-                "preferred_ksf": "",
-                "conditions": [
-                    "Alone",
-                    "Tangible",
-                    "Demand",
-                    "Attention",
-                    "Toy Play"
-                ]
-            }"#,
-        )
-        .unwrap()
+    pub fn example1() -> Self {
+        Self {
+            session: 1,
+            preferred_ksf: String::new(),
+            conditions: ["Alone", "Tangible", "Demand", "Attention", "Toy Play"]
+                .into_iter()
+                .map(|c| c.to_string())
+                .collect(),
+        }
     }
+
+    pub fn example2() -> Self {
+        Self {
+            session: 1,
+            preferred_ksf: String::new(),
+            conditions: ["DRO", "DRA"].into_iter().map(|c| c.to_string()).collect(),
+        }
+    }
+
+    crate::to_and_from_json!(self, "Assessment");
 }
 
 /// A list of assessments names paired with a list of their conditions.
@@ -71,7 +73,8 @@ impl AssessmentsData {
 
     pub fn example() -> Self {
         let mut map = IndexMap::new();
-        map.insert("FA".into(), Assessment::example());
+        map.insert("FA".into(), Assessment::example1());
+        map.insert("SIB Treatment".into(), Assessment::example2());
         Self(map)
     }
 }

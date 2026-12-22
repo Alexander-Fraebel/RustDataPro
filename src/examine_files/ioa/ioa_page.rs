@@ -146,12 +146,11 @@ impl IoaPage {
         for (p, r, data) in self.data.iter_paired_summaries() {
             for (key, _desc) in p.ksf.freq.iter().filter(|(k, _)| k.is_single()) {
                 // Total Count IOA
-                let primary_count =
-                    *p.frequency_data
-                        .get(key)
-                        .context("missing primary duration")? as f32; // conversion of u32 to f32 is valid so long as count is below about 16 million, so it is not checked
-                let reli_count =
-                    *r.frequency_data.get(key).context("missing reli duration")? as f32;
+                let primary_count = *p
+                    .frequency_data
+                    .get(key)
+                    .context("missing primary duration")?;
+                let reli_count = *r.frequency_data.get(key).context("missing reli duration")?;
                 let ratio = ratio_agreement(primary_count, reli_count).unwrap_or(self.none_val);
                 ioa_data[key].total_count += ratio;
                 data[key].total_count = ratio;
@@ -183,9 +182,8 @@ impl IoaPage {
                     .duration_data
                     .get(key)
                     .context("missing primary duration")?
-                    .0 as f32;
-                let reli_count =
-                    r.duration_data.get(key).context("missing reli duration")?.0 as f32;
+                    .0;
+                let reli_count = r.duration_data.get(key).context("missing reli duration")?.0;
                 let ratio = ratio_agreement(primary_count, reli_count).unwrap_or(self.none_val);
                 ioa_data[key].total_count += ratio;
                 data[key].total_count = ratio;
