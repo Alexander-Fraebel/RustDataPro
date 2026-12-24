@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use chrono::{Datelike, Local};
+use chrono::{Datelike, Days, Local};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -41,12 +41,17 @@ impl ClientInfo {
 
     pub fn example() -> Self {
         Self {
-            name: String::from("name"),
-            id: String::from("123456789"),
-            case_manager: String::from("case_manager"),
-            primary_therapist: String::from("primary_therapist"),
-            date_of_admission: String::from("1-1-2026"),
-            location: String::from("location"),
+            name: String::from("Example Client"),
+            id: String::from("E123456789"),
+            case_manager: String::from("Manager Name"),
+            primary_therapist: String::from("BCBA Name"),
+            date_of_admission: Local::now()
+                .date_naive()
+                .checked_sub_days(Days::new(30))
+                .unwrap()
+                .format(crate::config::DATE_FORMAT)
+                .to_string(),
+            location: String::from("Room Number"),
             ksfs_path: String::new(),
             assessments_path: String::new(),
         }

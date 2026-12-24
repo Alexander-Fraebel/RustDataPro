@@ -176,7 +176,6 @@ impl Ksf {
             ("L", "LoudVoc"),
             ("A+D+S", "CDB"),
             ("S during K", "PlaySIB"),
-            ("S not during K", "NonPlaySIB"),
         ] {
             k.freq
                 .insert(AbstractKey::try_from(def).unwrap(), String::from(name));
@@ -210,7 +209,6 @@ impl Ksf {
             ("R+I", "Total Responses"),
             ("L+S", "InappVoc"),
             ("M during 1", "Work Mands"),
-            ("M not during 1", "NonWork Mands"),
         ] {
             k.freq
                 .insert(AbstractKey::try_from(def).unwrap(), String::from(name));

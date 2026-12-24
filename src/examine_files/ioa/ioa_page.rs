@@ -34,7 +34,7 @@ impl Default for IoaPage {
     fn default() -> Self {
         Self {
             ioa_finished: false,
-            interval_size: 10.0,
+            interval_size: 60.0,
             none_val: 1.0,
             select_file_dialog: FileDialog::new(),
             select_path: PathBuf::default(),
@@ -284,6 +284,17 @@ impl DataPro {
                 }
             });
             ui.add_space(5.0);
+
+            ui.horizontal(|ui| {
+                ui.add_space(5.0);
+                ui.label("Interval Size");
+                ui.add(
+                    egui::DragValue::new(&mut self.ioa_page.interval_size)
+                        .speed(1.0)
+                        .suffix("  secs")
+                        .range(1.0..=120.0),
+                )
+            });
 
             ui.group(|ui| {
                 egui::containers::ScrollArea::vertical()

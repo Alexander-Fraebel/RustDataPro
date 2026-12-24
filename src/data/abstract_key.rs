@@ -70,7 +70,7 @@ pub enum AbstractKey {
     Single(Key),
     Sum(Vec<Key>),
     During(Key, Key),
-    NotDuring(Key, Key),
+    // NotDuring(Key, Key),
     Ratio(Key, Key),
 }
 
@@ -89,14 +89,14 @@ impl Display for AbstractKey {
                     key2.symbol_or_name()
                 )
             }
-            AbstractKey::NotDuring(key1, key2) => {
-                write!(
-                    f,
-                    "{} not during {}",
-                    key1.symbol_or_name(),
-                    key2.symbol_or_name()
-                )
-            }
+            // AbstractKey::NotDuring(key1, key2) => {
+            //     write!(
+            //         f,
+            //         "{} not during {}",
+            //         key1.symbol_or_name(),
+            //         key2.symbol_or_name()
+            //     )
+            // }
             AbstractKey::Ratio(key1, key2) => {
                 write!(f, "{} / {}", key1.symbol_or_name(), key2.symbol_or_name())
             }
@@ -129,29 +129,21 @@ impl FromStr for AbstractKey {
             }
             return Ok(Self::Sum(keys));
         } else {
-            match s.split_once("not during") {
+            match s.split_once("during") {
                 Some((l, r)) => {
-                    return Ok(Self::NotDuring(
-                        parse_and_validate_key(l, "NotDuring")?,
-                        parse_and_validate_key(r, "NotDuring")?,
+                    return Ok(Self::During(
+                        parse_and_validate_key(l, "During")?,
+                        parse_and_validate_key(r, "During")?,
                     ));
                 }
-                None => match s.split_once("during") {
+                None => match s.split_once("/") {
                     Some((l, r)) => {
-                        return Ok(Self::During(
-                            parse_and_validate_key(l, "During")?,
-                            parse_and_validate_key(r, "During")?,
+                        return Ok(Self::Ratio(
+                            parse_and_validate_key(l, "Ratio")?,
+                            parse_and_validate_key(r, "Ratio")?,
                         ));
                     }
-                    None => match s.split_once("/") {
-                        Some((l, r)) => {
-                            return Ok(Self::Ratio(
-                                parse_and_validate_key(l, "Ratio")?,
-                                parse_and_validate_key(r, "Ratio")?,
-                            ));
-                        }
-                        None => Ok(Self::Single(parse_and_validate_key(s, "Single")?)),
-                    },
+                    None => Ok(Self::Single(parse_and_validate_key(s, "Single")?)),
                 },
             }
         }

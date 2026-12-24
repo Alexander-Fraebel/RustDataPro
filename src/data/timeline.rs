@@ -262,9 +262,9 @@ impl Timeline {
                 AbstractKey::During(f, d) => {
                     map.insert(key.clone(), self.freq_during_dura(f, d));
                 }
-                AbstractKey::NotDuring(f, d) => {
-                    map.insert(key.clone(), self.freq_not_during_dura(f, d));
-                }
+                // AbstractKey::NotDuring(f, d) => {
+                //     map.insert(key.clone(), self.freq_not_during_dura(f, d));
+                // }
                 AbstractKey::Ratio(n, d) => {
                     map.insert(key.clone(), self.calculate_ratio(n, d));
                 }
@@ -294,9 +294,9 @@ impl Timeline {
                 AbstractKey::During(l, r) => {
                     map.insert(key.clone(), (f32::NAN, self.dura_overlap(l, r)));
                 }
-                AbstractKey::NotDuring(l, r) => {
-                    map.insert(key.clone(), (f32::NAN, self.dura_not_overlap(l, r)));
-                }
+                // AbstractKey::NotDuring(l, r) => {
+                //     map.insert(key.clone(), (f32::NAN, self.dura_not_overlap(l, r)));
+                // }
                 AbstractKey::Ratio(n, d) => {
                     map.insert(key.clone(), (f32::NAN, self.calculate_ratio(n, d)));
                 }
