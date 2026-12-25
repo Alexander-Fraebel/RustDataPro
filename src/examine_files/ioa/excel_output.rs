@@ -33,6 +33,7 @@ pub fn save_excel_workbook(
     file_stem: &str,
     merged_ksf: &Ksf,
     data: &IoaDataMap,
+    interval_size: f32,
 ) -> Result<()> {
     let mut workbook = Workbook::new();
 
@@ -125,6 +126,15 @@ pub fn save_excel_workbook(
             .iter_raw()
             .map(|interval| (interval.0, &interval.1.total_duration)),
     )?;
+    row += 1;
+    write_excel_line(
+        key_data,
+        row,
+        "Overlap of Durations",
+        ioa_data
+            .iter_raw()
+            .map(|interval| (interval.0, &interval.1.overlap_durations)),
+    )?;
 
     ////////////////////////
     // SESSION BY SESSION //
@@ -168,6 +178,8 @@ pub fn save_excel_workbook(
         col += 1;
         session_breakdown.write_with_format(row, col, "ROD", &centered_bold)?;
         col += 1;
+        session_breakdown.write_with_format(row, col, "OOD", &centered_bold)?;
+        col += 1;
         col += 1;
     }
 
@@ -192,6 +204,8 @@ pub fn save_excel_workbook(
             col += 1;
             session_breakdown.write_with_format(row, col, vs.total_duration, &percent_format)?;
             col += 1;
+            session_breakdown.write_with_format(row, col, vs.overlap_durations, &percent_format)?;
+            col += 1;
             col += 1;
         }
         row += 1;
@@ -210,7 +224,7 @@ pub fn save_excel_workbook(
     definitions.write(
         row,
         col,
-        "For interval agreement calculation intervals of 10 seconds are used and the reported value is the mean of the scores across each interval considered.",
+        format!("For interval agreement calculation intervals of {} seconds were used and the reported value is the mean of the scores across each interval considered.",interval_size),
     )?;
 
     row += 3;
@@ -228,13 +242,19 @@ pub fn save_excel_workbook(
     definitions.write(
         row,
         col,
-        "ROC: Ratio of Counts. Smaller count of keypresses divided by the larger.",
+        "ROC: Ratio of Counts. Smaller count of keypresses divided by the larger count.",
     )?;
     row += 2;
+    // definitions.write(
+    //     row,
+    //     col,
+    //     "ROD: Ratio of Durations. Shorter duration divided by the longer duration.",
+    // )?;
+    // row += 2;
     definitions.write(
         row,
         col,
-        "ROD: Ratio of Durations. Shorter duration divided by the longer duration.",
+        "OOD: Overlap of Durations. Amount of time the key was active for BOTH files divided by the time the key was active in EITHER file.",
     )?;
 
     /////////////

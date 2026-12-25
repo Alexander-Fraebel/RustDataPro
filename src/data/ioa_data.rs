@@ -1,16 +1,15 @@
 use crate::data::{DataCollectionType, Ksf, SessionSummary, abstract_key::AbstractKey};
-use anyhow::{Context, Result};
+use anyhow::Result;
 use egui::Key;
 use indexmap::IndexMap;
-use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
-    ops::{Deref, DerefMut},
-    path::{Path, PathBuf},
+    ops::{Add, Deref, DerefMut, DivAssign},
+    path::PathBuf,
 };
 
 /// Values for each kind of IOA for a single key.
-#[derive(Serialize, Deserialize, Clone, Default)]
+#[derive(Clone, Default)]
 pub struct IoaValues {
     pub exact: f32,
     pub partial: f32,
@@ -22,22 +21,38 @@ pub struct IoaValues {
     pub overlap_durations: f32,
 }
 
-impl IoaValues {
-    /// Divide all values by a constant. Used for normalizing data.
-    pub fn divide(&mut self, n: f32) {
-        self.exact /= n;
-        self.partial /= n;
-        self.total /= n;
-        self.occurrence /= n;
-        self.nonoccurrence /= n;
-        self.total_duration /= n;
-        self.total_count /= n;
-        self.overlap_durations /= n;
+impl Add for IoaValues {
+    type Output = Self;
+
+    fn add(self, rhs: Self) -> Self::Output {
+        Self {
+            exact: self.exact + rhs.exact,
+            partial: self.partial + rhs.partial,
+            total: self.total + rhs.total,
+            occurrence: self.occurrence + rhs.occurrence,
+            nonoccurrence: self.nonoccurrence + rhs.nonoccurrence,
+            total_duration: self.total_duration + rhs.total_duration,
+            total_count: self.total_count + rhs.total_count,
+            overlap_durations: self.overlap_durations + rhs.overlap_durations,
+        }
+    }
+}
+
+impl DivAssign<f32> for IoaValues {
+    fn div_assign(&mut self, rhs: f32) {
+        self.exact /= rhs;
+        self.partial /= rhs;
+        self.total /= rhs;
+        self.occurrence /= rhs;
+        self.nonoccurrence /= rhs;
+        self.total_duration /= rhs;
+        self.total_count /= rhs;
+        self.overlap_durations /= rhs;
     }
 }
 
 /// Summary of IOA data.
-#[derive(Serialize, Deserialize, Clone, Default)]
+#[derive(Clone, Default)]
 pub struct IoaData(IndexMap<AbstractKey, IoaValues>);
 
 impl Deref for IoaData {
@@ -74,7 +89,7 @@ impl IoaData {
     /// Divide all values by a constant. Used for normalizing data.
     pub fn divide(&mut self, n: f32) {
         for v in self.values_mut() {
-            v.divide(n);
+            *v /= n;
         }
     }
 
@@ -84,8 +99,6 @@ impl IoaData {
             _ => None,
         })
     }
-
-    crate::to_and_from_json!(self, "IoaData");
 }
 
 #[derive(Default)]

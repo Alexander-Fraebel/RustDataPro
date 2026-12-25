@@ -231,12 +231,12 @@ pub fn overlap_of_durations(key: Key, primary: &Timeline, reli: &Timeline) -> f3
     v.extend(reli.single_key(key).map(|t| ('r', t)));
     v.sort_by(|a, b| a.1.total_cmp(&b.1));
 
-    let mut overlap = 0.0;
-    let mut not_overlap = 0.0;
     let mut p_on = false;
     let mut r_on = false;
     let mut overlap_started = 0.0;
     let mut not_overlap_started = 0.0;
+    let mut overlap = 0.0;
+    let mut not_overlap = 0.0;
 
     for (k, t) in v.into_iter() {
         if k == 'p' {
@@ -245,7 +245,7 @@ pub fn overlap_of_durations(key: Key, primary: &Timeline, reli: &Timeline) -> f3
         if k == 'r' {
             r_on = !r_on;
         }
-        if p_on & r_on {
+        if p_on && r_on {
             overlap_started = t;
         } else {
             overlap += t - overlap_started;

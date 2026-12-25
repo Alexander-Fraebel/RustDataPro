@@ -4,8 +4,8 @@ use crate::{
     examine_files::ioa::{
         calculations::{
             exact_interval_agreement, nonoccurrence_interval_agreement,
-            occurrence_interval_agreement, partial_interval_agreement, ratio_agreement,
-            total_interval_agreement,
+            occurrence_interval_agreement, overlap_of_durations, partial_interval_agreement,
+            ratio_agreement, total_interval_agreement,
         },
         excel_output::save_excel_workbook,
         quick_file_name,
@@ -81,10 +81,8 @@ impl IoaPage {
                     &r.timeline,
                 )
                 .unwrap_or(self.none_val);
-                sum_data[&AbstractKey::Single(key.clone())].exact += i;
-                data.entry(AbstractKey::Single(key.clone()))
-                    .or_default()
-                    .exact = i;
+                sum_data[&AbstractKey::Single(*key)].exact += i;
+                data.entry(AbstractKey::Single(*key)).or_default().exact = i;
 
                 let i = partial_interval_agreement(
                     max_time,
@@ -94,10 +92,8 @@ impl IoaPage {
                     &r.timeline,
                 )
                 .unwrap_or(self.none_val);
-                sum_data[&AbstractKey::Single(key.clone())].partial += i;
-                data.entry(AbstractKey::Single(key.clone()))
-                    .or_default()
-                    .partial = i;
+                sum_data[&AbstractKey::Single(*key)].partial += i;
+                data.entry(AbstractKey::Single(*key)).or_default().partial = i;
 
                 let i = total_interval_agreement(
                     max_time,
@@ -107,10 +103,8 @@ impl IoaPage {
                     &r.timeline,
                 )
                 .unwrap_or(self.none_val);
-                sum_data[&AbstractKey::Single(key.clone())].total += i;
-                data.entry(AbstractKey::Single(key.clone()))
-                    .or_default()
-                    .total = i;
+                sum_data[&AbstractKey::Single(*key)].total += i;
+                data.entry(AbstractKey::Single(*key)).or_default().total = i;
 
                 let i = occurrence_interval_agreement(
                     max_time,
@@ -120,8 +114,8 @@ impl IoaPage {
                     &r.timeline,
                 )
                 .unwrap_or(self.none_val);
-                sum_data[&AbstractKey::Single(key.clone())].occurrence += i;
-                data.entry(AbstractKey::Single(key.clone()))
+                sum_data[&AbstractKey::Single(*key)].occurrence += i;
+                data.entry(AbstractKey::Single(*key))
                     .or_default()
                     .occurrence = i;
 
@@ -133,8 +127,8 @@ impl IoaPage {
                     &r.timeline,
                 )
                 .unwrap_or(self.none_val);
-                sum_data[&AbstractKey::Single(key.clone())].nonoccurrence += i;
-                data.entry(AbstractKey::Single(key.clone()))
+                sum_data[&AbstractKey::Single(*key)].nonoccurrence += i;
+                data.entry(AbstractKey::Single(*key))
                     .or_default()
                     .nonoccurrence = i;
             }
@@ -158,6 +152,10 @@ impl IoaPage {
                 // Set NAN for the duration
                 ioa_data[key].total_duration += f32::NAN;
                 data[key].total_duration = f32::NAN;
+
+                // Set NAN for the overlap duration
+                ioa_data[key].overlap_durations += f32::NAN;
+                data[key].overlap_durations = f32::NAN;
             }
         }
         Ok(())
@@ -187,6 +185,17 @@ impl IoaPage {
                 let ratio = ratio_agreement(primary_count, reli_count).unwrap_or(self.none_val);
                 ioa_data[key].total_count += ratio;
                 data[key].total_count = ratio;
+            }
+            for key in p.ksf.dura.iter().filter_map({
+                |(k, _)| match k {
+                    AbstractKey::Single(k) => Some(k),
+                    _ => None,
+                }
+            }) {
+                // Overlap Duration IOA (ideal measure of duration agreement)
+                let overlap = overlap_of_durations(*key, &p.timeline, &r.timeline);
+                ioa_data[&AbstractKey::Single(*key)].overlap_durations += overlap;
+                data[&AbstractKey::Single(*key)].overlap_durations = overlap;
             }
         }
         Ok(())
