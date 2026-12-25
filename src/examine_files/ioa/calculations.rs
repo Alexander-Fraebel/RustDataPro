@@ -1,5 +1,6 @@
 use crate::data::Timeline;
 use egui::Key;
+use itertools::Itertools;
 
 /// Divides the smaller value by the larger value. If both values are zero returns None to be handled by caller.
 pub fn ratio_agreement(primary: f32, reli: f32) -> Option<f32> {
@@ -221,5 +222,44 @@ pub fn nonoccurrence_interval_agreement(
         None
     } else {
         Some(matching_intervals / total_intervals)
+    }
+}
+
+/// Percentage of time that both timelines had the key active.
+pub fn overlap_of_durations(key: Key, primary: &Timeline, reli: &Timeline) -> f32 {
+    let mut v = primary.single_key(key).map(|t| ('p', t)).collect_vec();
+    v.extend(reli.single_key(key).map(|t| ('r', t)));
+    v.sort_by(|a, b| a.1.total_cmp(&b.1));
+
+    let mut overlap = 0.0;
+    let mut not_overlap = 0.0;
+    let mut p_on = false;
+    let mut r_on = false;
+    let mut overlap_started = 0.0;
+    let mut not_overlap_started = 0.0;
+
+    for (k, t) in v.into_iter() {
+        if k == 'p' {
+            p_on = !p_on;
+        }
+        if k == 'r' {
+            r_on = !r_on;
+        }
+        if p_on & r_on {
+            overlap_started = t;
+        } else {
+            overlap += t - overlap_started;
+        }
+        if p_on ^ r_on {
+            not_overlap_started = t;
+        } else {
+            not_overlap = t - not_overlap_started;
+        }
+    }
+
+    if overlap == 0.0 && not_overlap == 0.0 {
+        return 1.0;
+    } else {
+        overlap / (overlap + not_overlap)
     }
 }

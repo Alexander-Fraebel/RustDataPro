@@ -42,7 +42,7 @@ impl ClientInfo {
     pub fn example() -> Self {
         Self {
             name: String::from("Example Client"),
-            id: String::from("E123456789"),
+            id: String::from("E0123456789"),
             case_manager: String::from("Manager Name"),
             primary_therapist: String::from("BCBA Name"),
             date_of_admission: Local::now()

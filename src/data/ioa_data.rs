@@ -9,7 +9,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-/// Values for each kind of IOA
+/// Values for each kind of IOA for a single key.
 #[derive(Serialize, Deserialize, Clone, Default)]
 pub struct IoaValues {
     pub exact: f32,
@@ -19,6 +19,7 @@ pub struct IoaValues {
     pub nonoccurrence: f32,
     pub total_duration: f32,
     pub total_count: f32,
+    pub overlap_durations: f32,
 }
 
 impl IoaValues {
@@ -31,6 +32,7 @@ impl IoaValues {
         self.nonoccurrence /= n;
         self.total_duration /= n;
         self.total_count /= n;
+        self.overlap_durations /= n;
     }
 }
 

@@ -211,7 +211,13 @@ impl IoaPage {
             .to_string_lossy()
             .to_string();
 
-        save_excel_workbook(&sum_data, &path, &merged_ksf, &self.data)?;
+        save_excel_workbook(
+            &sum_data,
+            &path,
+            &merged_ksf,
+            &self.data,
+            self.interval_size,
+        )?;
 
         Ok(())
     }
@@ -292,9 +298,10 @@ impl DataPro {
                     egui::DragValue::new(&mut self.ioa_page.interval_size)
                         .speed(1.0)
                         .suffix("  secs")
-                        .range(1.0..=120.0),
+                        .range(1.0..=600.0),
                 )
             });
+            ui.add_space(5.0);
 
             ui.group(|ui| {
                 egui::containers::ScrollArea::vertical()
