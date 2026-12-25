@@ -344,9 +344,7 @@ impl DataPro {
         let blank = self.blank_session_results();
 
         let stem = &blank.file_name_stem();
-        let mut temp_file_name = self
-            .path_assessment_condition_dir()
-            .join(&format!("{stem}.temp"));
+        let mut temp_file_name = self.path_assessment_dir().join(&format!("{stem}.temp"));
         let mut ex = String::new();
         while temp_file_name.exists() {
             ex.push_str("_ex");
@@ -449,7 +447,7 @@ impl DataPro {
                                 for i in self.data.current_session..(self.data.current_session + 10)
                                 {
                                     crate::data::SessionSummary::simulate_session_results(
-                                        self.path_assessment_condition_dir(),
+                                        self.path_assessment_dir(),
                                         &self.data,
                                         i,
                                         true,

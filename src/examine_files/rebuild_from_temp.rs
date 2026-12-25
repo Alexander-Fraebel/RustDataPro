@@ -67,7 +67,7 @@ impl DataPro {
                             let mut path = self.rebuilder.select_path.clone();
 
                             path.pop();
-                            path.push(rebuilt.json_file_name());
+                            path.push(format!("{}.json",rebuilt.file_name_stem()));
                             quick_error!(overwrite_file(
                                 Ok(path.clone()),
                                 &rebuilt
@@ -76,7 +76,7 @@ impl DataPro {
                             ));
 
                             path.pop();
-                            path.push(rebuilt.xlsx_file_name());
+                            path.push(format!("{}.xlsx",rebuilt.file_name_stem()));
                             quick_error!(
                                 rebuilt
                                     .to_xlsx()

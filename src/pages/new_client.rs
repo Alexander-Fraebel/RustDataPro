@@ -65,27 +65,27 @@ impl CreateClient {
         // Create the IOA folder
         std::fs::create_dir(Path::new(&client_path.join(IOA_DATA_FOLDER_NAME)))?;
 
-        // Create the client file inside the new directory, title it client_data.txt
+        // Create the client file inside the new directory
         let mut writer = File::create_new(Path::new(&client_path.join(CLIENT_DATA_FILE_NAME)))?;
         writer.write_all(client.to_json()?.as_bytes())?;
         writer.flush()?;
 
-        // Create a default assessments file with an FA and conditions
+        // Create a default assessments file (blank for real client, populated for example)
         let mut writer = File::create_new(Path::new(&client_path.join(ASSESSMENTS_FILE_NAME)))?;
         writer.write_all(assessments.to_json()?.as_bytes())?;
         writer.flush()?;
 
         // Populate the Session Data fold
-        for (name, assessment) in assessments.iter() {
+        for (name, _) in assessments.iter() {
             std::fs::create_dir(&client_path.join(SESSION_DATA_FOLDER_NAME).join(name))?;
-            for condition in assessment.conditions.iter() {
-                std::fs::create_dir(
-                    client_path
-                        .join(SESSION_DATA_FOLDER_NAME)
-                        .join(name)
-                        .join(condition),
-                )?;
-            }
+            // for condition in assessment.conditions.iter() {
+            //     std::fs::create_dir(
+            //         client_path
+            //             .join(SESSION_DATA_FOLDER_NAME)
+            //             .join(name)
+            //             .join(condition),
+            //     )?;
+            // }
         }
 
         // Create a template KSFs file

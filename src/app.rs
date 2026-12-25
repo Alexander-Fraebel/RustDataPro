@@ -304,10 +304,10 @@ impl DataPro {
     }
 
     /// Path to the folder for the specific condition chosen.
-    pub fn path_assessment_condition_dir(&self) -> PathBuf {
+    pub fn path_assessment_dir(&self) -> PathBuf {
         self.path_to_session_records_dir()
             .join(self.data.chosen_assessment_name())
-            .join(self.data.chosen_condition_name())
+        // .join(self.data.chosen_condition_name())
     }
 
     /// Path to IOA Data if a client has been chosen or the default directory otherwise.

@@ -83,7 +83,7 @@ impl DataPro {
                             let mut path = path.clone();
 
                             path.pop();
-                            path.push(merged.merged_json_file_name());
+                            path.push(format!("{}_MERGED.json",merged.file_name_stem()));
                             quick_error!(overwrite_file(
                                 Ok(path.clone()),
                                 &merged
@@ -92,7 +92,7 @@ impl DataPro {
                             ));
 
                             path.pop();
-                            path.push(merged.merged_xlsx_file_name());
+                            path.push(format!("{}_MERGED.xlsx",merged.file_name_stem()));
                             quick_error!(
                                 merged
                                     .to_xlsx()

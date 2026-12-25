@@ -88,9 +88,6 @@ impl SessionSummary {
         }
         overwrite_file(Ok(json_file_name.clone()), &self.to_json()?)?;
 
-        // let toml_file_name = path.join(&format!("{stem}{ex}.toml"));
-        // overwrite_file(Ok(toml_file_name), &self.to_toml()?)?;
-
         let mut workbook = self.to_xlsx()?;
         let xlsx_file_name = path.join(&format!("{stem}{ex}.xlsx"));
         workbook.save(xlsx_file_name)?;
@@ -262,7 +259,9 @@ impl SessionSummary {
 
     pub fn file_name_stem(&self) -> String {
         format!(
-            "{}-{}-{}-S{:>03}-{}", // three digit aligned session number is sufficient for six sessions every working day for about seven months
+            "{:>03}{}-{}-{}-{}", // three digit aligned session number is sufficient for six sessions every working day for about seven months
+            self.session_number,
+            self.data_collection_type.abbrev(),
             self.assessment
                 .chars()
                 .filter(|c| !c.is_whitespace()) // remove whitespace from file name
@@ -274,26 +273,24 @@ impl SessionSummary {
                 .take(5) // maximum length for better alignment
                 .collect::<String>(),
             self.client_id,
-            self.session_number,
-            self.data_collection_type.abbrev(),
         )
     }
 
-    pub fn xlsx_file_name(&self) -> String {
-        format!("{}.xlsx", self.file_name_stem())
-    }
+    // pub fn xlsx_file_name(&self) -> String {
+    //     format!("{}.xlsx", self.file_name_stem())
+    // }
 
-    pub fn json_file_name(&self) -> String {
-        format!("{}.json", self.file_name_stem())
-    }
+    // pub fn json_file_name(&self) -> String {
+    //     format!("{}.json", self.file_name_stem())
+    // }
 
-    pub fn merged_xlsx_file_name(&self) -> String {
-        format!("{}_MERGED.xlsx", self.file_name_stem())
-    }
+    // pub fn merged_xlsx_file_name(&self) -> String {
+    //     format!("{}_MERGED.xlsx", self.file_name_stem())
+    // }
 
-    pub fn merged_json_file_name(&self) -> String {
-        format!("{}_MERGED.json", self.file_name_stem())
-    }
+    // pub fn merged_json_file_name(&self) -> String {
+    //     format!("{}_MERGED.json", self.file_name_stem())
+    // }
 
     pub fn to_xlsx(&self) -> Result<Workbook> {
         let mut workbook = Workbook::new();

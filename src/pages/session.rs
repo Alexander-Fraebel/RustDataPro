@@ -314,7 +314,7 @@ impl DataPro {
         session_summary.active_time = self.session.main_timer.active_time();
         session_summary.timeline = self.session.timeline.clone();
 
-        session_summary.save_to_folder(self.path_assessment_condition_dir())?;
+        session_summary.save_to_folder(self.path_assessment_dir())?;
 
         self.data.increment_current_session();
         self.overwrite_assessments()?;

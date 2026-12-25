@@ -292,13 +292,13 @@ impl Timeline {
                     map.insert(key.clone(), (sum_count, sum_time));
                 }
                 AbstractKey::During(l, r) => {
-                    map.insert(key.clone(), (f32::NAN, self.dura_overlap(l, r)));
+                    map.insert(key.clone(), (-1.0, self.dura_overlap(l, r)));
                 }
                 // AbstractKey::NotDuring(l, r) => {
-                //     map.insert(key.clone(), (f32::NAN, self.dura_not_overlap(l, r)));
+                //     map.insert(key.clone(), (-1.0,, self.dura_not_overlap(l, r)));
                 // }
                 AbstractKey::Ratio(n, d) => {
-                    map.insert(key.clone(), (f32::NAN, self.calculate_ratio(n, d)));
+                    map.insert(key.clone(), (-1.0, self.calculate_ratio(n, d)));
                 }
             }
         }
@@ -307,9 +307,9 @@ impl Timeline {
 
     /// Return (Total Time, Active Time, Pause Time) as implied by the Timeline.
     pub fn calculate_durations(&self) -> (f32, f32, f32) {
-        let total_time = rounded_f32(self.total_time());
-        let pause_time = rounded_f32(self.key_statistics(Key::Space).1);
-        let active_time = rounded_f32(total_time - pause_time);
+        let total_time = self.total_time();
+        let pause_time = self.key_statistics(Key::Space).1;
+        let active_time = total_time - pause_time;
 
         (total_time, active_time, pause_time)
     }

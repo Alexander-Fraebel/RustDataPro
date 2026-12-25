@@ -63,7 +63,7 @@ impl DataPro {
                         if let Some(summary) = &self.visualizer.summary {
                             match summary.to_xlsx() {
                                 Ok(mut xlsx) => {
-                                    let name = summary.xlsx_file_name();
+                                    let name = format!("{}.xlsx",summary.file_name_stem());
                                     let mut path = self.visualizer.select_path.clone();
                                     path.pop();
                                     path.push(name);
