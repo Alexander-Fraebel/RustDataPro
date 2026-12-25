@@ -291,9 +291,9 @@ impl SessionPage {
 }
 
 impl DataPro {
-    pub fn save_new_output_data(&mut self) -> Result<()> {
+    pub fn save_new_session_summary(&mut self) -> Result<()> {
         // Load the summary information that is known without calculations.
-        let mut output_data = self.blank_session_results();
+        let mut session_summary = self.blank_session_results();
 
         let mut freq_data: IndexMap<AbstractKey, f32> = IndexMap::new();
         for (t, k, _desc) in self.session.freq_keys.iter() {
@@ -307,14 +307,14 @@ impl DataPro {
             );
         }
 
-        output_data.frequency_data = freq_data;
-        output_data.duration_data = dura_data;
-        output_data.total_time = rounded_f32(self.session.main_timer.total_time());
-        output_data.pause_time = rounded_f32(self.session.main_timer.paused_time());
-        output_data.active_time = rounded_f32(self.session.main_timer.active_time());
-        output_data.timeline = self.session.timeline.clone();
+        session_summary.frequency_data = freq_data;
+        session_summary.duration_data = dura_data;
+        session_summary.total_time = self.session.main_timer.total_time();
+        session_summary.pause_time = self.session.main_timer.paused_time();
+        session_summary.active_time = self.session.main_timer.active_time();
+        session_summary.timeline = self.session.timeline.clone();
 
-        output_data.save_to_folder(self.path_assessment_condition_dir())?;
+        session_summary.save_to_folder(self.path_assessment_condition_dir())?;
 
         self.data.increment_current_session();
         self.overwrite_assessments()?;
@@ -443,7 +443,7 @@ impl DataPro {
                 ui.columns(2, |columns| {
                     columns[0].set_height(50.0);
                     if columns[0].large_green_button("SAVE").clicked() {
-                        quick_error!(self.save_new_output_data());
+                        quick_error!(self.save_new_session_summary());
                         self.session.reset();
                         self.go_to_prep_session();
                     }
