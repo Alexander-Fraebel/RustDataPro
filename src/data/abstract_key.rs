@@ -64,6 +64,15 @@ pub fn parse_and_validate_key(s: &str, variant: &str) -> anyhow::Result<Key> {
     }
 }
 
+impl Serialize for AbstractKey {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        serializer.serialize_str(&format!("{}", self))
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
 #[serde(try_from = "String")]
 pub enum AbstractKey {
@@ -161,14 +170,5 @@ impl TryFrom<String> for AbstractKey {
     type Error = anyhow::Error;
     fn try_from(value: String) -> std::prelude::v1::Result<Self, Self::Error> {
         AbstractKey::from_str(value.as_ref())
-    }
-}
-
-impl Serialize for AbstractKey {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        serializer.serialize_str(&format!("{}", self))
     }
 }

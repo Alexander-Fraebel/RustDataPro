@@ -19,13 +19,13 @@ egui-file-dialog = "0.16"
 log = "0.4.27"
 chrono = "0.4.45"
 itertools = "0.15.0"
-#csv = "1.4.0"
 anyhow = "1.0.103"
-serde = "1.0.228"
-serde_json = { version = "1.0.150", features = ["preserve_order", "raw_value"] }
+serde = "1.0.230"
+serde_json = { version = "1.0.157", features = ["preserve_order", "raw_value"] }
+#serde_with = {version = "3.25.0", features = ["indexmap_2"] }
 serde_with = "3.25.0"
 #toml = "1.2.3"
-indexmap = { version = "2.14.0", features = ["serde"] }
+indexmap = { version = "2.15.0", features = ["serde"] }
 rust_xlsxwriter = "0.96.0"
 rand = "0.10.2"
 rand_distr = "0.6.0"
