@@ -276,22 +276,6 @@ impl SessionSummary {
         )
     }
 
-    // pub fn xlsx_file_name(&self) -> String {
-    //     format!("{}.xlsx", self.file_name_stem())
-    // }
-
-    // pub fn json_file_name(&self) -> String {
-    //     format!("{}.json", self.file_name_stem())
-    // }
-
-    // pub fn merged_xlsx_file_name(&self) -> String {
-    //     format!("{}_MERGED.xlsx", self.file_name_stem())
-    // }
-
-    // pub fn merged_json_file_name(&self) -> String {
-    //     format!("{}_MERGED.json", self.file_name_stem())
-    // }
-
     pub fn to_xlsx(&self) -> Result<Workbook> {
         let mut workbook = Workbook::new();
 
@@ -314,7 +298,6 @@ impl SessionSummary {
         ///////////////////////////
         // Information Worksheet //
         ///////////////////////////
-
         let information = workbook.add_worksheet();
         information.set_name("Information")?;
         information.set_column_width_pixels(column_name_to_number("A"), 90)?;
@@ -337,18 +320,14 @@ impl SessionSummary {
 
         information.write_with_format(row, col, "DOA:", &bold)?;
         information.write(row, col + 1, self.days_since_admission)?;
-        // row += 1;
+        row += 1;
 
-        // information.write_with_format(row, col, "Active Time:", &bold)?;
-        // information.write_with_format(row, col + 1, self.active_time, &one_decimal)?;
-        // row += 1;
+        information.write_with_format(row, col, "Active Time:", &bold)?;
+        information.write_with_format(row, col + 1, self.active_time, &one_decimal)?;
+        row += 1;
 
-        // information.write_with_format(row, col, "Paused Time:", &bold)?;
-        // information.write_with_format(row, col + 1, self.pause_time, &one_decimal)?;
-        // row += 1;
-
-        // information.write_with_format(row, col, "Total Time:", &bold)?;
-        // information.write_with_format(row, col + 1, self.total_time, &one_decimal)?;
+        information.write_with_format(row, col, "Total Time:", &bold)?;
+        information.write_with_format(row, col + 1, self.total_time, &one_decimal)?;
 
         row = 1;
         col += 3;
@@ -402,11 +381,6 @@ impl SessionSummary {
             }
             row += 1;
         }
-        // for (name, key_def) in self.ksf.derived.iter() {
-        //     information.write_with_format(row, col, name, &centered_bold)?;
-        //     information.write(row, col + 1, key_def.to_string())?;
-        //     row += 1;
-        // }
 
         ////////////////////////////
         // Data Summary Worksheet //
@@ -429,17 +403,6 @@ impl SessionSummary {
             summary.write_with_format(frow + 3, col, *count / mins_active, &one_decimal)?;
             col += 1;
         }
-        // for (name, count) in self.derived_data.iter() {
-        //     summary.write_with_format(frow + 1, col, name, &centered_bold)?;
-        //     summary.write_with_format(frow + 2, col, *count, &centered)?;
-        //     summary.write_with_format(
-        //         frow + 3,
-        //         col,
-        //         (*count as f32) / mins_active,
-        //         &one_decimal,
-        //     )?;
-        //     col += 1;
-        // }
 
         //////////////
         // Duration //
@@ -512,7 +475,7 @@ impl SessionSummary {
                 _ => continue,
             }
         }
-        // let mut duration: IndexMap<Key, (u32, f32)> = IndexMap::new();
+
         let mut dkeys = Vec::new();
         let mut d_rates = Vec::new();
         let mut d_keys_used = HashMap::new();
@@ -554,7 +517,7 @@ impl SessionSummary {
                 if d_keys_used.remove(&k).is_none() {
                     d_keys_used.insert(k, t);
                 }
-                // Invert the rate at which the key appears so that high probability keys don't contantly go on and off
+                // Invert the rate at which the key appears so that high probability duration keys don't contantly go on and off
                 d_rates.iter_mut().for_each(|(key, r)| {
                     if *key == k {
                         *r = 1.0 - *r;
