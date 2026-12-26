@@ -1,6 +1,6 @@
 [package]
 name = "datapro"
-version = "0.1.7"
+version = "0.1.8"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 include = ["LICENSE-APACHE", "LICENSE-MIT", "**/*.rs", "Cargo.toml"]
@@ -12,19 +12,17 @@ all-features = true
 targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "wasm32-unknown-unknown"]
 
 [dependencies]
-egui = "0.37.0"
-eframe = { version = "0.37.0", features = ["persistence", "glow"] }
-egui_extras = {version = "0.37.0", features = ["image", "all_loaders"] }
-egui-file-dialog = "0.16"
+egui = "0.38.1"
+eframe = { version = "0.38.1", features = ["persistence", "glow"] }
+egui_extras = {version = "0.38.1", features = ["image", "all_loaders"] }
+egui-file-dialog = "0.17"
 log = "0.4.27"
 chrono = "0.4.45"
 itertools = "0.15.0"
 anyhow = "1.0.103"
 serde = "1.0.230"
 serde_json = { version = "1.0.157", features = ["preserve_order", "raw_value"] }
-#serde_with = {version = "3.25.0", features = ["indexmap_2"] }
 serde_with = "3.25.0"
-#toml = "1.2.3"
 indexmap = { version = "2.15.0", features = ["serde"] }
 rust_xlsxwriter = "0.96.0"
 rand = "0.10.2"
