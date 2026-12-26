@@ -99,12 +99,6 @@ impl DataProUiElements for Ui {
                     ui.vertical(|ui| {
                         ui.monospace(ksf.pretty_print_dura());
                     });
-                    // ui.add_space(5.0);
-                    // ui.separator();
-                    // ui.add_space(5.0);
-                    // ui.vertical(|ui| {
-                    //     ui.monospace(ksf.pretty_print_derived());
-                    // });
                     ui.add_space(5.0);
                 });
             }

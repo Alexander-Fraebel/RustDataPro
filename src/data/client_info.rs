@@ -5,6 +5,8 @@ use std::path::Path;
 
 use crate::config::try_parse_date;
 
+pub const EXAMPLE_CLIENT_ID: &'static str = "E0123456789";
+
 /// Client information that persists between sessions.
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 pub struct ClientInfo {
@@ -42,7 +44,7 @@ impl ClientInfo {
     pub fn example() -> Self {
         Self {
             name: String::from("Example Client"),
-            id: String::from("E0123456789"),
+            id: String::from(EXAMPLE_CLIENT_ID),
             case_manager: String::from("Manager Name"),
             primary_therapist: String::from("BCBA Name"),
             date_of_admission: Local::now()

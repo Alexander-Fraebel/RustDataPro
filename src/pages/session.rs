@@ -260,15 +260,13 @@ impl SessionPage {
 
             for (key, desc) in freq {
                 match key {
-                    crate::data::abstract_key::AbstractKey::Single(k) => {
-                        self.freq_keys.push((0, *k, desc.clone()))
-                    }
+                    AbstractKey::Single(k) => self.freq_keys.push((0, *k, desc.clone())),
                     _ => continue,
                 }
             }
             for (key, desc) in dura {
                 match key {
-                    crate::data::abstract_key::AbstractKey::Single(k) => {
+                    AbstractKey::Single(k) => {
                         self.dura_keys.push((Timer::default(), 0, *k, desc.clone()))
                     }
                     _ => continue,

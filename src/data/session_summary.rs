@@ -443,6 +443,12 @@ impl SessionSummary {
     ) {
         use rand::{RngExt, make_rng, rngs::StdRng, seq::IndexedRandom};
 
+        // Fixed seed for consitency across trials
+        let mut seeded_rng: StdRng = StdRng::seed_from_u64(seed);
+        // System seeded so all trials are different
+        let mut rng1: StdRng = make_rng();
+        let mut rng2: StdRng = make_rng();
+
         let client = &data.client;
 
         let mut session_data = SessionInfo::default();
@@ -456,12 +462,6 @@ impl SessionSummary {
         session_data.max_total_time = data.session.max_total_time;
 
         let ksf = data.chosen_ksf().unwrap();
-
-        // Fixed seed for consitency across trials
-        let mut seeded_rng: StdRng = StdRng::seed_from_u64(seed);
-        // System seeded so all trials are different
-        let mut rng1: StdRng = make_rng();
-        let mut rng2: StdRng = make_rng();
 
         let mut fkeys = Vec::new();
         let mut f_rates = Vec::new();
@@ -552,6 +552,7 @@ impl SessionSummary {
             data_collection_type: session_data.data_collection_type.clone(),
         };
 
+        // Small chance to make no primary but try to make reli. Oh no an error!
         prim.save_to_folder(path.clone())
             .expect("error saving simulated data");
 

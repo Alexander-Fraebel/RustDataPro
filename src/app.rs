@@ -316,6 +316,14 @@ impl DataPro {
             .unwrap_or_else(|_| self.root_dir())
     }
 
+    /// Save assessments, client data, and ksfs.
+    pub fn save_client(&self) -> Result<()> {
+        self.overwrite_assessments()?;
+        self.overwrite_client_data()?;
+        self.overwrite_ksf_data()?;
+        Ok(())
+    }
+
     pub fn overwrite_client_data(&self) -> Result<()> {
         overwrite_file(Ok(self.path_to_client_data()), &self.data.client.to_json()?)
     }

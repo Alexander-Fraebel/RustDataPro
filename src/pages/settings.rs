@@ -1,5 +1,6 @@
 use crate::{
-    app::DataPro, config::path_to_config_file, quick_error, utils::ui_elements::DataProUiElements,
+    app::DataPro, config::path_to_config_file, data::EXAMPLE_CLIENT_ID, quick_error,
+    utils::ui_elements::DataProUiElements,
 };
 use anyhow::Context;
 use std::process::Command;
@@ -46,10 +47,8 @@ impl DataPro {
                 {
                     quick_error!(self.overwrite_config());
                 }
-            });
-            ui.add_space(10.0);
+                ui.add_space(10.0);
 
-            ui.collapsing("Advanced", |ui| {
                 ui.label("Config File is Located At");
                 if let Ok(path) = path_to_config_file() {
                     ui.label(path.to_string_lossy());
@@ -73,6 +72,36 @@ impl DataPro {
                             quick_error!(self.overwrite_config());
                         }
                     });
+                }
+            });
+            ui.add_space(10.0);
+
+            ui.group(|ui| {
+                ui.label("Tutorial");
+
+                if ui.button("Create Example Client").clicked() {
+                    quick_error!(
+                        self.new_client_page
+                            .create_new_client_folder(&self.root_directory, true)
+                    );
+                    let mut dir = self.root_dir();
+                    dir.push(EXAMPLE_CLIENT_ID);
+                    self.load_client(&dir);
+                    let sim_sessions = 50;
+                    for i in 1..sim_sessions {
+                        crate::data::SessionSummary::simulate_session_results(
+                            self.path_assessment_dir(),
+                            &self.data,
+                            i,
+                            true,
+                            1234567890,
+                        );
+                    }
+                    self.data.current_session = sim_sessions;
+                    self.data.chosen_assessment().unwrap().session = sim_sessions;
+                    self.save_client()
+                        .expect("unable to overwrite example client assessments");
+                    self.go_to_prep_session();
                 }
             });
             ui.add_space(10.0);

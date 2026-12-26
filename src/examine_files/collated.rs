@@ -105,7 +105,7 @@ impl CollatePage {
 
         if !self.data.iter().map(|(a, _)| &a.assessment).all_equal() {
             return Err(anyhow!(
-                "all sessions must be for the same kind of assessment"
+                "all sessions must be for the same assessment"
             ));
         }
 
@@ -613,7 +613,11 @@ impl CollatePage {
             // Load the selected files if possible
             for buf in pathbufs {
                 match SessionSummary::from_json_file(buf.as_path()) {
-                    Ok(data) => self.data.push((data, buf)),
+                    Ok(data) => {
+                        if data.is_primary() {
+                            self.data.push((data, buf))
+                        }
+                    },
                     Err(e) => windows_error_dialog(e),
                 }
             }
@@ -659,10 +663,10 @@ impl DataPro {
                         self.collate.select_file_dialog.pick_multiple();
                     }                
                     ui.add_space(5.0);
-                    if ui.large_button("Remove Reli").clicked() {
-                        self.collate.data = self.collate.data.iter().filter(|(d,_)| d.is_primary() ).cloned().collect();
-                    }
-                    ui.add_space(5.0);
+                    // if ui.large_button("Remove Reli").clicked() {
+                    //     self.collate.data = self.collate.data.iter().filter(|(d,_)| d.is_primary() ).cloned().collect();
+                    // }
+                    // ui.add_space(5.0);
                     if ui.large_green_button("Collate Files").clicked() {
                         self.collate.save_file_dialog.save_file();
                     }    

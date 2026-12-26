@@ -37,7 +37,11 @@ impl CreateClient {
         *self = Self::default()
     }
 
-    fn create_new_client_folder(&mut self, root_directory: &PathBuf, example: bool) -> Result<()> {
+    pub fn create_new_client_folder(
+        &mut self,
+        root_directory: &PathBuf,
+        example: bool,
+    ) -> Result<()> {
         let ksf = if example {
             KsfsData::example()
         } else {
@@ -193,13 +197,6 @@ impl DataPro {
                 },
             );
             ui.add_space(15.0);
-            if ui.button("Create Example Client").clicked() {
-                quick_error!(
-                    self.new_client_page
-                        .create_new_client_folder(&self.root_directory, true)
-                );
-                self.new_client_page.created = true;
-            }
 
             if self.new_client_page.created {
                 ui.monospace(
