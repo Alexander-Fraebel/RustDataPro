@@ -189,59 +189,76 @@ impl Timeline {
 
     /// Assumes that l and r are both duration keys. Determines how many seconds of overlap there are for l and r.
     /// This is commutative.
+    /// This does not allow for pauses.
+    /// TODO: Make this allow for pauses
     pub fn dura_overlap(&self, l: &Key, r: &Key) -> f32 {
         let mut duration = 0.0;
 
         let mut last_started = 0.0;
         let mut l_on = false;
         let mut r_on = false;
-        for (k, t) in self.iter() {
-            if k == l {
+        let mut paused = false;
+        for (key, t) in self.iter() {
+            // Were we overlapping when we got to this key.
+            let was_overlapping = l_on && r_on;
+
+            // If the timeline pauses while both keys are on update the overlap time
+            if !paused && *key == egui::Key::Space && was_overlapping {
+                duration += t - last_started;
+                paused = !paused;
+                continue;
+            }
+            // When the timeline UNpauses while both keys are on update the last started time
+            if paused && *key == egui::Key::Space && was_overlapping {
+                last_started = *t;
+                paused = !paused;
+                continue;
+            }
+
+            if key == l {
                 l_on = !l_on;
             }
-            if k == r {
+            if key == r {
                 r_on = !r_on;
             }
-            if l_on && r_on {
+
+            // If both keys are newly active save the time this happeneds
+            if l_on && r_on && !was_overlapping {
                 last_started = *t;
-            } else {
+            }
+
+            // If either key is newly off update the time
+            if !(l_on ^ r_on) && was_overlapping {
                 duration += t - last_started;
             }
+        }
+        // If both keys are on at the end of session update the time
+        if l_on && r_on {
+            duration += self.total_time() - last_started
         }
 
         duration
     }
 
-    /// Assumes that l and r are both duration keys. Determines how many seconds l was on while r was NOT on.
-    /// This is not commutative.
-    pub fn dura_not_overlap(&self, l: &Key, r: &Key) -> f32 {
-        let mut duration = 0.0;
-
-        let mut last_started = 0.0;
-        let mut l_on = false;
-        let mut r_on = false;
-        for (k, t) in self.iter() {
-            if k == l {
-                l_on = !l_on;
-            }
-            if k == r {
-                r_on = !r_on;
-            }
-            if l_on && r_on {
-                duration += t - last_started;
-            }
-            if l_on ^ r_on {
-                last_started = *t;
-            }
-        }
-
-        duration
-    }
-
-    pub fn calculate_ratio(&self, n: &Key, d: &Key) -> f32 {
+    /// This is NOT commutative.
+    pub fn ratio_of_counts(&self, n: &Key, d: &Key) -> f32 {
         let num = self.key_statistics(*n).0;
         let den = self.key_statistics(*d).0;
         num / den
+    }
+
+    /// Time between each key press.
+    pub fn inter_response_times(&self, k: &Key) -> Vec<f32> {
+        self.single_key_times(k)
+            .tuple_windows()
+            .map(|(l, r)| r - l)
+            .collect()
+    }
+
+    /// Mean time between key presses
+    pub fn mean_inter_response_times(&self, k: &Key) -> f32 {
+        let irs = self.inter_response_times(k);
+        irs.iter().sum::<f32>() / (irs.len() as f32)
     }
 
     /// Summary of the frequency keys in the Ksf.
@@ -266,7 +283,7 @@ impl Timeline {
                 //     map.insert(key.clone(), self.freq_not_during_dura(f, d));
                 // }
                 AbstractKey::Ratio(n, d) => {
-                    map.insert(key.clone(), self.calculate_ratio(n, d));
+                    map.insert(key.clone(), self.ratio_of_counts(n, d));
                 }
             }
         }
@@ -298,7 +315,7 @@ impl Timeline {
                 //     map.insert(key.clone(), (-1.0,, self.dura_not_overlap(l, r)));
                 // }
                 AbstractKey::Ratio(n, d) => {
-                    map.insert(key.clone(), (-1.0, self.calculate_ratio(n, d)));
+                    map.insert(key.clone(), (-1.0, self.ratio_of_counts(n, d)));
                 }
             }
         }
@@ -314,8 +331,8 @@ impl Timeline {
         (total_time, active_time, pause_time)
     }
 
-    pub fn single_key(&self, key: Key) -> impl Iterator<Item = f32> {
-        self.iter().filter(move |e| e.0 == key).map(|e| e.1)
+    pub fn single_key_times(&self, key: &Key) -> impl Iterator<Item = f32> {
+        self.iter().filter(move |e| e.0 == *key).map(|e| e.1)
     }
 
     pub fn pretty_print(&self) -> String {

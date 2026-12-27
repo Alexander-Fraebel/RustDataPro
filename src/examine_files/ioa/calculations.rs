@@ -19,14 +19,14 @@ pub fn ratio_agreement(primary: f32, reli: f32) -> Option<f32> {
 pub fn exact_interval_agreement(
     max_time: f32,
     interval: f32,
-    key: Key,
+    key: &Key,
     primary: &Timeline,
     reli: &Timeline,
 ) -> Option<f32> {
     let mut time = interval;
 
-    let mut primary = primary.single_key(key).peekable();
-    let mut reli = reli.single_key(key).peekable();
+    let mut primary = primary.single_key_times(key).peekable();
+    let mut reli = reli.single_key_times(key).peekable();
 
     let mut matching_intervals = 0.0;
     let mut total_intervals = 0.0;
@@ -60,14 +60,14 @@ pub fn exact_interval_agreement(
 pub fn partial_interval_agreement(
     max_time: f32,
     interval: f32,
-    key: Key,
+    key: &Key,
     primary: &Timeline,
     reli: &Timeline,
 ) -> Option<f32> {
     let mut time = interval;
 
-    let mut primary = primary.single_key(key).peekable();
-    let mut reli = reli.single_key(key).peekable();
+    let mut primary = primary.single_key_times(key).peekable();
+    let mut reli = reli.single_key_times(key).peekable();
 
     let mut score = 0.0;
     let mut max_score = 0.0;
@@ -99,14 +99,14 @@ pub fn partial_interval_agreement(
 pub fn total_interval_agreement(
     max_time: f32,
     interval: f32,
-    key: Key,
+    key: &Key,
     primary: &Timeline,
     reli: &Timeline,
 ) -> Option<f32> {
     let mut time = interval;
 
-    let mut primary = primary.single_key(key).peekable();
-    let mut reli = reli.single_key(key).peekable();
+    let mut primary = primary.single_key_times(key).peekable();
+    let mut reli = reli.single_key_times(key).peekable();
 
     let mut matching_intervals = 0.0;
     let mut total_intervals = 0.0;
@@ -142,14 +142,14 @@ pub fn total_interval_agreement(
 pub fn occurrence_interval_agreement(
     max_time: f32,
     interval: f32,
-    key: Key,
+    key: &Key,
     primary: &Timeline,
     reli: &Timeline,
 ) -> Option<f32> {
     let mut time = interval;
 
-    let mut primary = primary.single_key(key).peekable();
-    let mut reli = reli.single_key(key).peekable();
+    let mut primary = primary.single_key_times(key).peekable();
+    let mut reli = reli.single_key_times(key).peekable();
 
     let mut matching_intervals = 0.0;
     let mut total_intervals = 0.0;
@@ -186,14 +186,14 @@ pub fn occurrence_interval_agreement(
 pub fn nonoccurrence_interval_agreement(
     max_time: f32,
     interval: f32,
-    key: Key,
+    key: &Key,
     primary: &Timeline,
     reli: &Timeline,
 ) -> Option<f32> {
     let mut time = interval;
 
-    let mut primary = primary.single_key(key).peekable();
-    let mut reli = reli.single_key(key).peekable();
+    let mut primary = primary.single_key_times(key).peekable();
+    let mut reli = reli.single_key_times(key).peekable();
 
     let mut matching_intervals = 0.0;
     let mut total_intervals = 0.0;
@@ -226,9 +226,12 @@ pub fn nonoccurrence_interval_agreement(
 }
 
 /// Percentage of time that both timelines had the key active.
-pub fn overlap_of_durations(key: Key, primary: &Timeline, reli: &Timeline) -> f32 {
-    let mut v = primary.single_key(key).map(|t| ('p', t)).collect_vec();
-    v.extend(reli.single_key(key).map(|t| ('r', t)));
+pub fn overlap_of_durations(key: &Key, primary: &Timeline, reli: &Timeline) -> f32 {
+    let mut v = primary
+        .single_key_times(key)
+        .map(|t| ('p', t))
+        .collect_vec();
+    v.extend(reli.single_key_times(key).map(|t| ('r', t)));
     v.sort_by(|a, b| a.1.total_cmp(&b.1));
 
     let mut p_on = false;

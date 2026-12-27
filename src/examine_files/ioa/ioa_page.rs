@@ -76,7 +76,7 @@ impl IoaPage {
                 let i = exact_interval_agreement(
                     max_time,
                     self.interval_size,
-                    *key,
+                    key,
                     &p.timeline,
                     &r.timeline,
                 )
@@ -87,7 +87,7 @@ impl IoaPage {
                 let i = partial_interval_agreement(
                     max_time,
                     self.interval_size,
-                    *key,
+                    key,
                     &p.timeline,
                     &r.timeline,
                 )
@@ -98,7 +98,7 @@ impl IoaPage {
                 let i = total_interval_agreement(
                     max_time,
                     self.interval_size,
-                    *key,
+                    key,
                     &p.timeline,
                     &r.timeline,
                 )
@@ -109,7 +109,7 @@ impl IoaPage {
                 let i = occurrence_interval_agreement(
                     max_time,
                     self.interval_size,
-                    *key,
+                    key,
                     &p.timeline,
                     &r.timeline,
                 )
@@ -122,7 +122,7 @@ impl IoaPage {
                 let i = nonoccurrence_interval_agreement(
                     max_time,
                     self.interval_size,
-                    *key,
+                    key,
                     &p.timeline,
                     &r.timeline,
                 )
@@ -193,7 +193,7 @@ impl IoaPage {
                 }
             }) {
                 // Overlap Duration IOA (ideal measure of duration agreement)
-                let overlap = overlap_of_durations(*key, &p.timeline, &r.timeline);
+                let overlap = overlap_of_durations(key, &p.timeline, &r.timeline);
                 ioa_data[&AbstractKey::Single(*key)].overlap_durations += overlap;
                 data[&AbstractKey::Single(*key)].overlap_durations = overlap;
             }
