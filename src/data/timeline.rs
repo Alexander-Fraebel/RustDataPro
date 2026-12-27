@@ -189,8 +189,6 @@ impl Timeline {
 
     /// Assumes that l and r are both duration keys. Determines how many seconds of overlap there are for l and r.
     /// This is commutative.
-    /// This does not allow for pauses.
-    /// TODO: Make this allow for pauses
     pub fn dura_overlap(&self, l: &Key, r: &Key) -> f32 {
         let mut duration = 0.0;
 
@@ -228,7 +226,7 @@ impl Timeline {
             }
 
             // If either key is newly off update the time
-            if !(l_on ^ r_on) && was_overlapping {
+            if ((!l_on && r_on) || (l_on && !r_on) || (!l_on && !r_on)) && was_overlapping {
                 duration += t - last_started;
             }
         }
