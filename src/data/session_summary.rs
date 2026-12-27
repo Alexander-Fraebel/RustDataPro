@@ -4,7 +4,7 @@ use crate::data::{
     ClientAndSessionInfo, DataCollectionType, KSF_REGEX, Ksf, SessionInfo, TEMP_TIMELINE,
     serialize_one_decimal, timeline::Timeline,
 };
-use crate::utils::{date_time_string, overwrite_file, rounded_f32};
+use crate::utils::{date_time_string, overwrite_file};
 
 use anyhow::{Context, Result, anyhow};
 use chrono::Local;
@@ -499,7 +499,7 @@ impl SessionSummary {
         let mut timeline = Timeline::default();
         let mut session_time = 0.0;
         let max_session_time = 1000.0;
-        timeline.push((Key::Tab, rounded_f32(session_time)));
+        timeline.push((Key::Tab, session_time));
         for _ in 0..270 {
             let gap = next_press.next().unwrap();
             if session_time + gap > max_session_time {
@@ -507,7 +507,7 @@ impl SessionSummary {
             }
             session_time = session_time + gap;
 
-            let t = rounded_f32(session_time);
+            let t = session_time;
             if rng1.random_bool(0.7) {
                 let k = f_rates.choose_weighted(&mut rng1, |item| item.1).unwrap().0;
                 timeline.push((k, t));
@@ -526,13 +526,13 @@ impl SessionSummary {
             };
         }
 
-        timeline.push((Key::Escape, rounded_f32(session_time)));
+        timeline.push((Key::Escape, session_time));
 
         let prim = SessionSummary {
             session_start_time: date_time_string(&Local::now()),
-            total_time: rounded_f32(session_time),
+            total_time: session_time,
             pause_time: 0.0,
-            active_time: rounded_f32(session_time),
+            active_time: session_time,
             frequency_data: timeline.calculate_frequency_data(&ksf),
             duration_data: timeline.calculate_duration_data(&ksf),
             timeline: timeline.clone(),

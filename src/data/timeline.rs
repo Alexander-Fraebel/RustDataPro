@@ -1,8 +1,5 @@
 use super::abstract_key::AbstractKey;
-use crate::{
-    data::{Ksf, OneDecimal},
-    utils::rounded_f32,
-};
+use crate::data::{Ksf, OneDecimal};
 use anyhow::{Context, Result};
 use egui::Key;
 use indexmap::IndexMap;
@@ -145,7 +142,7 @@ impl Timeline {
         if key_on {
             duration += self.total_time() - last_click;
         }
-        (count as f32, rounded_f32(duration))
+        (count as f32, duration)
     }
 
     /// Assumes that f is a frequency key and d is a duration key. Counts how many times f was clicked while d was on.

@@ -3,7 +3,7 @@ use crate::{
     data::{ClientAndSessionInfo, abstract_key::AbstractKey, timeline::Timeline},
     quick_error,
     utils::{
-        ClickedKeys, rounded_f32,
+        ClickedKeys,
         timer::{
             Timer, TimerStatus, view_paused_timer_hms, view_stopwatch_hms, view_total_time_hms,
         },
@@ -40,12 +40,12 @@ const END_SYMBOL: &'static str = "END";
 
 macro_rules! record_keypress {
     ($self:expr, $key:expr, $symbol:expr, $time:expr) => {
-        $self.timeline.push(($key, rounded_f32($time)));
+        $self.timeline.push(($key, $time));
         $self.keypresses_display.push($symbol);
         $self.unpress_available = true;
 
         if let Some(ref mut file) = $self.temp_file {
-            writeln!(file.0, "{}, {}", $key.symbol_or_name(), rounded_f32($time))
+            writeln!(file.0, "{}, {:.1}", $key.symbol_or_name(), $time)
                 .expect("unable to write to temp file");
         }
     };
@@ -213,9 +213,9 @@ impl SessionPage {
             if let Some(ref mut file) = self.temp_file {
                 writeln!(
                     file.0,
-                    "{:?}, {}",
+                    "{:?}, {:.1}",
                     egui::Key::Backspace,
-                    rounded_f32(self.main_timer.total_time())
+                    self.main_timer.total_time()
                 )
                 .expect("unable to write to temp file");
             }
@@ -301,7 +301,7 @@ impl DataPro {
         for (t, bouts, k, _desc) in self.session.dura_keys.iter() {
             dura_data.insert(
                 AbstractKey::Single(k.clone()),
-                (*bouts as f32, rounded_f32(t.active_time())),
+                (*bouts as f32, t.active_time()),
             );
         }
 
