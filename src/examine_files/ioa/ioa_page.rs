@@ -28,6 +28,7 @@ pub struct IoaPage {
     pub select_path: PathBuf,
     pub data: IoaDataMap,
     pub deleted_row: Option<u32>,
+    pub assessment: String,
 }
 
 impl Default for IoaPage {
@@ -40,6 +41,7 @@ impl Default for IoaPage {
             select_path: PathBuf::default(),
             data: IoaDataMap::default(),
             deleted_row: None,
+            assessment: String::new(),
         }
     }
 }
@@ -216,7 +218,7 @@ impl IoaPage {
         sum_data.divide(self.data.num_primary_reli_pairs() as f32);
 
         let path = Path::new(ioa_directory)
-            .join(format!("reliability_{}", time_stamp()))
+            .join(format!("reliability_{}_{}", self.assessment, time_stamp()))
             .to_string_lossy()
             .to_string();
 
@@ -257,7 +259,8 @@ impl DataPro {
             for buf in bufs {
                 match SessionSummary::from_json_file(buf.as_path()) {
                     Ok(results) => {
-                        crate::quick_error!(self.ioa_page.data.insert_summary(results, buf))
+                        self.ioa_page.assessment = results.assessment.clone();
+                        crate::quick_error!(self.ioa_page.data.insert_summary(results, buf));
                     }
                     Err(e) => windows_error_dialog(e),
                 }
@@ -277,7 +280,11 @@ impl DataPro {
         }
 
         if let Some(idx) = self.ioa_page.deleted_row {
-            self.ioa_page.data.remove(&idx);
+            *self
+                .ioa_page
+                .data
+                .get_mut(&idx)
+                .expect("tried to deleted non-existent row") = (None, None, IoaData::default());
             self.ioa_page.deleted_row = None;
         }
 

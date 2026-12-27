@@ -13,11 +13,11 @@ pub fn date_time_string(dt: &DateTime<Local>) -> String {
     )
 }
 
-/// Quick time stamp as YYYYMMDDhhmm
+/// YYYY_MM_DD_hh_mm
 pub fn time_stamp() -> String {
     let dt = Local::now();
     format!(
-        "{:04}{:02}{:02}{:02}{:02}",
+        "{:04}_{:02}_{:02}_{:02}_{:02}",
         dt.year(),
         dt.month(),
         dt.day(),

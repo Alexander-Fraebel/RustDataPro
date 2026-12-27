@@ -226,43 +226,69 @@ pub fn nonoccurrence_interval_agreement(
 }
 
 /// Percentage of time that both timelines had the key active.
+/// Currently ignores any pauses
 pub fn overlap_of_durations(key: &Key, primary: &Timeline, reli: &Timeline) -> f32 {
-    let mut v = primary
-        .single_key_times(key)
-        .map(|t| ('p', t))
-        .collect_vec();
-    v.extend(reli.single_key_times(key).map(|t| ('r', t)));
-    v.sort_by(|a, b| a.1.total_cmp(&b.1));
+    let mut v = primary.iter().map(|t| ('p', t)).collect_vec();
+    v.extend(reli.iter().map(|t| ('r', t)));
+    v.sort_by(|a, b| a.1.1.total_cmp(&b.1.1));
+
+    // If they key was never pressed by either file the overlap was 100%
+    if v.len() == 0 {
+        return 1.0;
+    }
 
     let mut p_on = false;
     let mut r_on = false;
     let mut overlap_started = 0.0;
-    let mut not_overlap_started = 0.0;
-    let mut overlap = 0.0;
-    let mut not_overlap = 0.0;
+    let mut disagree_started = 0.0;
+    let mut overlap_dura = 0.0;
+    let mut disagree_dura = 0.0;
 
-    for (k, t) in v.into_iter() {
-        if k == 'p' {
-            p_on = !p_on;
+    for (f, (k, t)) in v.into_iter() {
+        // Was there overlap before reaching this key press?
+        let was_overlapping = p_on && r_on;
+
+        if f == 'p' {
+            if k == key {
+                p_on = !p_on;
+            } else if *k == egui::Key::Escape {
+                p_on = false;
+            }
         }
-        if k == 'r' {
-            r_on = !r_on;
+        if f == 'r' {
+            if k == key {
+                r_on = !r_on;
+            } else if *k == egui::Key::Escape {
+                r_on = false;
+            }
         }
+
+        if !p_on && !r_on {
+            if was_overlapping {
+                overlap_dura += t - overlap_started; // overlap ended so update the duration
+            }
+        }
+
+        if p_on && !r_on || !p_on && r_on {
+            if was_overlapping {
+                overlap_dura += t - overlap_started; // overlap ended so update the duration
+                disagree_started = *t; // disagreement began so save the time
+            }
+        }
+
         if p_on && r_on {
-            overlap_started = t;
-        } else {
-            overlap += t - overlap_started;
-        }
-        if p_on ^ r_on {
-            not_overlap_started = t;
-        } else {
-            not_overlap = t - not_overlap_started;
+            if was_overlapping {
+                // this should be unreachable
+            } else {
+                disagree_dura = t - disagree_started; // disagreement ended so update the duration
+                overlap_started = *t; // overlap started so save the time
+            }
         }
     }
 
-    if overlap == 0.0 && not_overlap == 0.0 {
-        return 1.0;
+    if overlap_dura == 0.0 && disagree_dura == 0.0 {
+        1.0
     } else {
-        overlap / (overlap + not_overlap)
+        overlap_dura / (overlap_dura + disagree_dura)
     }
 }
