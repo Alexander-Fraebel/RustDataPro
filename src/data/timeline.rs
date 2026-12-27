@@ -34,7 +34,7 @@ where
         type Value = Vec<(Key, f32)>;
 
         fn expecting(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-            f.write_str("a sequence of Key, f32 pairs")
+            f.write_str("a sequence of (Key, f32) pairs")
         }
 
         fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
@@ -96,7 +96,6 @@ impl Timeline {
             ))?;
 
             // Remove the previous keypress when Backspace is detected
-            // Assume Backspace only appears when valid
             if key == Key::Backspace && !out.is_empty() {
                 out.pop();
             }
@@ -124,14 +123,14 @@ impl Timeline {
         self.iter().map(|(_, t)| *t).last().unwrap_or(0.0)
     }
 
-    /// Calculate how many time a key was pressed and the total time that key was on, assuming it was off at the start of session.
-    pub fn key_statistics(&self, key: Key) -> (f32, f32) {
+    /// Return a pain with how many times the key was pressed and the total time that key was on, assuming it was off at the start of session.
+    pub fn key_statistics(&self, key: &Key) -> (f32, f32) {
         let mut duration = 0.0;
         let mut count = 0;
         let mut last_click = 0.0;
         let mut key_on = false;
         for (k, time) in self.iter() {
-            if *k == key {
+            if k == key {
                 count += 1;
                 if key_on {
                     duration += time - last_click;
@@ -168,30 +167,12 @@ impl Timeline {
         count as f32
     }
 
-    /// Assumes that f is a frequency key and d is a duration key. Counts how many times f was clicked while d was off.
-    pub fn freq_not_during_dura(&self, f: &Key, d: &Key) -> f32 {
-        let mut count = 0;
-
-        let mut key_off = true;
-        for (k, _) in self.iter() {
-            if k == d {
-                key_off = !key_off;
-            }
-            if k == f {
-                if key_off {
-                    count += 1;
-                }
-            }
-        }
-
-        count as f32
-    }
-
     /// Assumes that l and r are both duration keys. Determines how many seconds of overlap there are for l and r.
     /// This is commutative.
-    pub fn dura_overlap(&self, l: &Key, r: &Key) -> f32 {
+    pub fn dura_overlap(&self, l: &Key, r: &Key) -> (f32, f32) {
         let mut duration = 0.0;
 
+        let mut count = 0.0;
         let mut last_started = 0.0;
         let mut l_on = false;
         let mut r_on = false;
@@ -222,26 +203,35 @@ impl Timeline {
 
             // If both keys are newly active save the time this happeneds
             if l_on && r_on && !was_overlapping {
+                count += 1.0;
                 last_started = *t;
             }
 
-            // If either key is newly off update the time
+            // If either/both keys are newly off update the time
             if ((!l_on && r_on) || (l_on && !r_on) || (!l_on && !r_on)) && was_overlapping {
                 duration += t - last_started;
             }
         }
+
         // If both keys are on at the end of session update the time
         if l_on && r_on {
             duration += self.total_time() - last_started
         }
 
-        duration
+        (count, duration)
     }
 
     /// This is NOT commutative.
     pub fn ratio_of_counts(&self, n: &Key, d: &Key) -> f32 {
-        let num = self.key_statistics(*n).0;
-        let den = self.key_statistics(*d).0;
+        let num = self.key_statistics(n).0;
+        let den = self.key_statistics(d).0;
+        num / den
+    }
+
+    /// This is NOT commutative.
+    pub fn ratio_of_durations(&self, n: &Key, d: &Key) -> f32 {
+        let num = self.key_statistics(n).1;
+        let den = self.key_statistics(d).1;
         num / den
     }
 
@@ -259,27 +249,42 @@ impl Timeline {
         irs.iter().sum::<f32>() / (irs.len() as f32)
     }
 
+    /// Sum of count of each key listed
+    pub fn sum_of_counts(&self, ks: &[Key]) -> f32 {
+        let mut sum_count = 0.0;
+        for k in ks {
+            let stats = self.key_statistics(k).0;
+            sum_count += stats;
+        }
+        sum_count
+    }
+
+    /// Sum of count and duration of each key listed
+    pub fn sum_of_durations(&self, ks: &[Key]) -> (f32, f32) {
+        let mut sum_count = 0.0;
+        let mut sum_dura = 0.0;
+        for k in ks {
+            let stats = self.key_statistics(k);
+            sum_count += stats.0;
+            sum_dura += stats.1;
+        }
+        (sum_count, sum_dura)
+    }
+
     /// Summary of the frequency keys in the Ksf.
     pub fn calculate_frequency_data(&self, ksf: &Ksf) -> IndexMap<AbstractKey, f32> {
         let mut map = IndexMap::new();
         for key in ksf.freq_keys() {
             match key {
                 AbstractKey::Single(k) => {
-                    map.insert(key.clone(), self.key_statistics(*k).0);
+                    map.insert(key.clone(), self.key_statistics(k).0);
                 }
-                AbstractKey::Sum(items) => {
-                    let mut sum = 0.0;
-                    for item in items {
-                        sum += self.key_statistics(*item).0;
-                    }
-                    map.insert(key.clone(), sum);
+                AbstractKey::Sum(ks) => {
+                    map.insert(key.clone(), self.sum_of_counts(ks));
                 }
                 AbstractKey::During(f, d) => {
                     map.insert(key.clone(), self.freq_during_dura(f, d));
                 }
-                // AbstractKey::NotDuring(f, d) => {
-                //     map.insert(key.clone(), self.freq_not_during_dura(f, d));
-                // }
                 AbstractKey::Ratio(n, d) => {
                     map.insert(key.clone(), self.ratio_of_counts(n, d));
                 }
@@ -294,26 +299,16 @@ impl Timeline {
         for key in ksf.dura_keys() {
             match key {
                 AbstractKey::Single(k) => {
-                    map.insert(key.clone(), self.key_statistics(*k));
+                    map.insert(key.clone(), self.key_statistics(k));
                 }
-                AbstractKey::Sum(items) => {
-                    let mut sum_count = 0.0;
-                    let mut sum_time = 0.0;
-                    for item in items {
-                        let stats = self.key_statistics(*item);
-                        sum_count += stats.0;
-                        sum_time += stats.1;
-                    }
-                    map.insert(key.clone(), (sum_count, sum_time));
+                AbstractKey::Sum(ks) => {
+                    map.insert(key.clone(), self.sum_of_durations(ks));
                 }
                 AbstractKey::During(l, r) => {
-                    map.insert(key.clone(), (-1.0, self.dura_overlap(l, r)));
+                    map.insert(key.clone(), self.dura_overlap(l, r));
                 }
-                // AbstractKey::NotDuring(l, r) => {
-                //     map.insert(key.clone(), (-1.0,, self.dura_not_overlap(l, r)));
-                // }
                 AbstractKey::Ratio(n, d) => {
-                    map.insert(key.clone(), (-1.0, self.ratio_of_counts(n, d)));
+                    map.insert(key.clone(), (0.0, self.ratio_of_durations(n, d)));
                 }
             }
         }
@@ -323,7 +318,7 @@ impl Timeline {
     /// Return (Total Time, Active Time, Pause Time) as implied by the Timeline.
     pub fn calculate_durations(&self) -> (f32, f32, f32) {
         let total_time = self.total_time();
-        let pause_time = self.key_statistics(Key::Space).1;
+        let pause_time = self.key_statistics(&Key::Space).1;
         let active_time = total_time - pause_time;
 
         (total_time, active_time, pause_time)
