@@ -1,8 +1,12 @@
 use crate::{
-    app::DataPro, config::path_to_config_file, data::EXAMPLE_CLIENT_ID, quick_error,
+    app::DataPro,
+    config::path_to_config_file,
+    data::{EXAMPLE_CLIENT_ID, SessionSummary},
+    quick_error,
     utils::ui_elements::DataProUiElements,
 };
 use anyhow::Context;
+use rand::{SeedableRng, rngs::StdRng, seq::IteratorRandom};
 use std::process::Command;
 
 impl DataPro {
@@ -80,27 +84,62 @@ impl DataPro {
                 ui.label("Tutorial");
 
                 if ui.button("Create Example Client").clicked() {
+                    // Create the example client
                     quick_error!(
                         self.new_client_page
                             .create_new_client_folder(&self.root_directory, true)
                     );
+                    // Load that client
                     let mut dir = self.root_dir();
                     dir.push(EXAMPLE_CLIENT_ID);
                     self.load_client(&dir);
-                    let sim_sessions = 50;
-                    for i in 1..sim_sessions {
-                        crate::data::SessionSummary::simulate_session_results(
+
+                    // Seeded random values
+                    let seed = 1234567890;
+                    let mut rng = StdRng::seed_from_u64(seed);
+
+                    // Create some randomized sessions
+                    for _ in 1..8 {
+                        SessionSummary::simulate_session(
                             self.path_assessment_dir(),
-                            &self.data,
-                            i,
-                            true,
-                            1234567890,
+                            &mut self.data,
+                            seed,
                         );
+                        self.data.session.chosen_condition = self
+                            .data
+                            .assessments
+                            .get(self.data.chosen_assessment_name())
+                            .expect("unable to find assessment")
+                            .conditions
+                            .iter()
+                            .choose(&mut rng)
+                            .expect("unable to find condition")
+                            .clone();
                     }
-                    self.data.current_session = sim_sessions;
-                    self.data.chosen_assessment().unwrap().session = sim_sessions;
+                    // Skip a session
+                    self.data.increment_current_session();
+                    // Create some randomized sessions
+                    for _ in 1..35 {
+                        SessionSummary::simulate_session(
+                            self.path_assessment_dir(),
+                            &mut self.data,
+                            seed,
+                        );
+                        self.data.session.chosen_condition = self
+                            .data
+                            .assessments
+                            .get(self.data.chosen_assessment_name())
+                            .expect("unable to find assessment")
+                            .conditions
+                            .iter()
+                            .choose(&mut rng)
+                            .expect("unable to find condition")
+                            .clone();
+                    }
+                    // Update the files
                     self.save_client()
-                        .expect("unable to overwrite example client assessments");
+                        .expect("unable to save client information");
+                    // Bring the user to the prep session page
                     self.go_to_prep_session();
                 }
             });

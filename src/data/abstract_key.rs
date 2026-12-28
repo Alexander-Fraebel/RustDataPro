@@ -79,7 +79,6 @@ pub enum AbstractKey {
     Single(Key),
     Sum(Vec<Key>),
     During(Key, Key),
-    // NotDuring(Key, Key),
     Ratio(Key, Key),
 }
 
@@ -98,14 +97,6 @@ impl Display for AbstractKey {
                     key2.symbol_or_name()
                 )
             }
-            // AbstractKey::NotDuring(key1, key2) => {
-            //     write!(
-            //         f,
-            //         "{} not during {}",
-            //         key1.symbol_or_name(),
-            //         key2.symbol_or_name()
-            //     )
-            // }
             AbstractKey::Ratio(key1, key2) => {
                 write!(f, "{} / {}", key1.symbol_or_name(), key2.symbol_or_name())
             }

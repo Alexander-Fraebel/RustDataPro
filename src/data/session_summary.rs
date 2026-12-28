@@ -1,14 +1,13 @@
-use crate::data::OneDecimal;
-use crate::data::abstract_key::AbstractKey;
 use crate::data::{
-    ClientAndSessionInfo, DataCollectionType, KSF_REGEX, Ksf, SessionInfo, TEMP_TIMELINE,
-    serialize_one_decimal, timeline::Timeline,
+    ClientAndSessionInfo, DataCollectionType, KSF_REGEX, Ksf, OneDecimal, SessionInfo,
+    TEMP_TIMELINE, abstract_key::AbstractKey, serialize_one_decimal, timeline::Timeline,
 };
 use crate::utils::{date_time_string, overwrite_file};
 
 use anyhow::{Context, Result, anyhow};
 use chrono::Local;
 use egui::Key;
+use egui::util::hash;
 use indexmap::IndexMap;
 use itertools::Itertools;
 use rand::SeedableRng;
@@ -434,20 +433,25 @@ impl SessionSummary {
 
     crate::to_and_from_json!(self, "SessionSummary");
 
-    pub fn simulate_session_results(
-        path: std::path::PathBuf,
-        data: &ClientAndSessionInfo,
-        session_number: u32,
-        include_reli: bool,
-        seed: u64,
-    ) {
+    pub fn simulate_session(path: std::path::PathBuf, data: &mut ClientAndSessionInfo, seed: u64) {
         use rand::{RngExt, make_rng, rngs::StdRng, seq::IndexedRandom};
 
         // Fixed seed for consitency across trials
-        let mut seeded_rng: StdRng = StdRng::seed_from_u64(seed);
-        // System seeded so all trials are different
-        let mut rng1: StdRng = make_rng();
-        let mut rng2: StdRng = make_rng();
+        let mut fixed_rng: StdRng = StdRng::seed_from_u64(seed);
+
+        // PRNGs based on the current session
+        let mut rng1 = StdRng::seed_from_u64(hash((
+            seed,
+            data.current_session,
+            data.chosen_condition_name(),
+            data.chosen_assessment_name(),
+        )));
+        let mut rng2 = StdRng::seed_from_u64(hash((
+            seed.wrapping_mul(2),
+            data.current_session.wrapping_mul(2),
+            data.chosen_condition_name(),
+            data.chosen_assessment_name(),
+        )));
 
         let client = &data.client;
 
@@ -469,7 +473,7 @@ impl SessionSummary {
         for key in freq {
             match key {
                 AbstractKey::Single(k) => {
-                    f_rates.push((*k, seeded_rng.random::<f32>()));
+                    f_rates.push((*k, fixed_rng.random::<f32>()));
                     fkeys.push(*k);
                 }
                 _ => continue,
@@ -482,7 +486,7 @@ impl SessionSummary {
         for key in dura {
             match key {
                 AbstractKey::Single(k) => {
-                    d_rates.push((*k, seeded_rng.random::<f32>()));
+                    d_rates.push((*k, fixed_rng.random::<f32>()));
                     dkeys.push(*k);
                 }
                 _ => continue,
@@ -541,7 +545,7 @@ impl SessionSummary {
             client_id: client.id.clone(),
             case_manager: client.case_manager.clone(),
             primary_therapist: client.primary_therapist.clone(),
-            session_number: session_number,
+            session_number: data.current_session,
             days_since_admission: client.days_since_admission().unwrap_or(-99999),
             location: client.location.clone(),
             notes: String::from("SIMULATED"),
@@ -558,7 +562,7 @@ impl SessionSummary {
 
         // Create reli data that is slightly different
         // Arbitrary 35% reli is created to simulate inconsistency
-        if include_reli && rng1.random_bool(0.35) {
+        if rng1.random_bool(0.28) {
             session_data.data_collection_type = crate::data::DataCollectionType::Reliability;
 
             let mut error_val = rand_distr::Normal::new(0.0, 1.0)
@@ -608,7 +612,7 @@ impl SessionSummary {
                 client_id: client.id.clone(),
                 case_manager: client.case_manager.clone(),
                 primary_therapist: client.primary_therapist.clone(),
-                session_number: session_number,
+                session_number: data.current_session,
                 days_since_admission: client.days_since_admission().unwrap_or(i32::MIN),
                 location: client.location.clone(),
                 assessment: session_data.chosen_assessment.clone(),
@@ -622,5 +626,6 @@ impl SessionSummary {
             reli.save_to_folder(path)
                 .expect("error saving simulated data");
         }
+        data.increment_current_session();
     }
 }

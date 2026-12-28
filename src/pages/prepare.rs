@@ -444,17 +444,16 @@ impl DataPro {
                                 .button(warning_text("simulate 10 sessions (with reli)", ui))
                                 .clicked()
                             {
-                                for i in self.data.current_session..(self.data.current_session + 10)
+                                for _ in self.data.current_session..(self.data.current_session + 10)
                                 {
-                                    crate::data::SessionSummary::simulate_session_results(
+                                    crate::data::SessionSummary::simulate_session(
                                         self.path_assessment_dir(),
-                                        &self.data,
-                                        i,
-                                        true,
+                                        &mut self.data,
                                         1234567890,
                                     );
                                 }
-                                self.data.current_session += 10;
+                                self.save_client()
+                                    .expect("unable to save client information");
                             }
                         });
                     };
