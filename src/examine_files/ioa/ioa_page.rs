@@ -298,12 +298,12 @@ impl DataPro {
                     if ui.large_button("Select Data").clicked() {
                         self.ioa_page.select_file_dialog.pick_multiple();
                     }
+                    ui.add_space(5.0);
+                    if ui.large_green_button("Calculate IOA").clicked() {
+                        self.save_new_ioa_data()
+                            .unwrap_or_else(|e| windows_error_dialog(e))
+                    }
                 });
-                ui.add_space(5.0);
-                if ui.large_green_button("Calculate IOA").clicked() {
-                    self.save_new_ioa_data()
-                        .unwrap_or_else(|e| windows_error_dialog(e))
-                }
             });
             ui.add_space(5.0);
 

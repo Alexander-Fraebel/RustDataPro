@@ -37,6 +37,14 @@ pub fn save_excel_workbook(
 ) -> Result<()> {
     let mut workbook = Workbook::new();
 
+    if data.is_empty() {
+        return Err(anyhow::anyhow!("no files loaded"));
+    }
+
+    if interval_size == 0.0 {
+        return Err(anyhow::anyhow!("interval cannot be zero seconds"));
+    }
+
     //////////////////
     // AVERAGE DATA //
     //////////////////
