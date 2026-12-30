@@ -116,9 +116,9 @@ impl ClientAndSessionInfo {
         }
 
         self.client.location = self.client.location.trim().to_string();
-        if self.client.location.is_empty() {
-            misconfigs.push(NO_LOCATION);
-        }
+        // if self.client.location.is_empty() {
+        //     misconfigs.push(NO_LOCATION);
+        // }
 
         if !self.client_admission_valid() {
             misconfigs.push(INVALID_DATE);
@@ -129,14 +129,14 @@ impl ClientAndSessionInfo {
         }
 
         self.client.case_manager = self.client.case_manager.trim().to_string();
-        if self.client.case_manager.is_empty() {
-            misconfigs.push(NO_CASE_MANAGER);
-        }
+        // if self.client.case_manager.is_empty() {
+        //     misconfigs.push(NO_CASE_MANAGER);
+        // }
 
         self.client.primary_therapist = self.client.primary_therapist.trim().to_string();
-        if self.client.primary_therapist.is_empty() {
-            misconfigs.push(NO_PRIMARY_THERAPIST);
-        }
+        // if self.client.primary_therapist.is_empty() {
+        //     misconfigs.push(NO_PRIMARY_THERAPIST);
+        // }
 
         self.session.therapist = self.session.therapist.trim().to_string();
         if self.session.therapist.is_empty() {

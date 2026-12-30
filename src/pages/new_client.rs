@@ -60,6 +60,16 @@ impl CreateClient {
 
         let client_path = Path::new(root_directory).join(client.id.to_string());
 
+        // Delete the client folder for the example in case it has already been created
+        // Avoids a confusing error during the tutorial
+        if example {
+            if let Ok(b) = std::fs::exists(&client_path) {
+                if b {
+                    std::fs::remove_dir_all(&client_path)?;
+                }
+            }
+        }
+
         // Create a new directory for the client inside the root
         std::fs::create_dir(&client_path)?;
 
@@ -128,14 +138,14 @@ impl DataPro {
                     }
                     ui.end_row();
 
-                    ui.label("Client Name");
-                    if ui
-                        .text_edit_singleline(&mut self.new_client_page.client.name)
-                        .changed()
-                    {
-                        self.new_client_page.created = false;
-                    }
-                    ui.end_row();
+                    // ui.label("Client Name");
+                    // if ui
+                    //     .text_edit_singleline(&mut self.new_client_page.client.name)
+                    //     .changed()
+                    // {
+                    //     self.new_client_page.created = false;
+                    // }
+                    // ui.end_row();
 
                     ui.label("Case Manager");
                     if ui

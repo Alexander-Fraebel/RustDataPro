@@ -1,6 +1,6 @@
 use crate::data::{
-    ClientAndSessionInfo, DataCollectionType, KSF_REGEX, Ksf, OneDecimal, SessionInfo,
-    TEMP_TIMELINE, abstract_key::AbstractKey, serialize_one_decimal, timeline::Timeline,
+    ClientAndSessionInfo, DataCollectionType, KSF_REGEX, Ksf, OneDecimal, TEMP_TIMELINE,
+    abstract_key::AbstractKey, serialize_one_decimal, timeline::Timeline,
 };
 use crate::utils::{date_time_string, overwrite_file};
 
@@ -262,11 +262,13 @@ impl SessionSummary {
             self.session_number,
             self.data_collection_type.abbrev(),
             self.assessment
+                .to_uppercase()
                 .chars()
                 .filter(|c| !c.is_whitespace()) // remove whitespace from file name
                 .take(5) // maximum length for better alignment
                 .collect::<String>(),
             self.condition
+                .to_uppercase()
                 .chars()
                 .filter(|c| !c.is_whitespace()) // remove whitespace from file name
                 .take(5) // maximum length for better alignment
@@ -439,7 +441,7 @@ impl SessionSummary {
         // Fixed seed for consitency across trials
         let mut fixed_rng: StdRng = StdRng::seed_from_u64(seed);
 
-        // PRNGs based on the current session
+        // PRNGs based on the current session and the seed
         let mut rng1 = StdRng::seed_from_u64(hash((
             seed,
             data.current_session,
@@ -448,22 +450,12 @@ impl SessionSummary {
         )));
         let mut rng2 = StdRng::seed_from_u64(hash((
             seed.wrapping_mul(2),
-            data.current_session.wrapping_mul(2),
+            data.current_session.wrapping_mul(3),
             data.chosen_condition_name(),
             data.chosen_assessment_name(),
         )));
 
-        let client = &data.client;
-
-        let mut session_data = SessionInfo::default();
-        session_data.chosen_assessment = data.chosen_assessment_name().clone();
-        session_data.chosen_condition = data.chosen_condition_name().clone();
-        session_data.data_collection_type = crate::data::DataCollectionType::Primary;
-        session_data.chosen_ksf_name = data.chosen_ksf_name().clone();
-        session_data.therapist = String::from("THERAPIST");
-        session_data.data_collector = String::from("DATA COLLECTOR");
-        session_data.max_active_time = data.session.max_active_time;
-        session_data.max_total_time = data.session.max_total_time;
+        // let client = &data.client;
 
         let ksf = data.chosen_ksf().unwrap();
 
@@ -541,19 +533,19 @@ impl SessionSummary {
             duration_data: timeline.calculate_duration_data(&ksf),
             timeline: timeline.clone(),
             ksf: ksf.clone(),
-            client_name: client.name.clone(),
-            client_id: client.id.clone(),
-            case_manager: client.case_manager.clone(),
-            primary_therapist: client.primary_therapist.clone(),
+            client_name: data.client.name.clone(),
+            client_id: data.client.id.clone(),
+            case_manager: data.client.case_manager.clone(),
+            primary_therapist: data.client.primary_therapist.clone(),
             session_number: data.current_session,
-            days_since_admission: client.days_since_admission().unwrap_or(-99999),
-            location: client.location.clone(),
+            days_since_admission: data.client.days_since_admission().unwrap_or(-99999),
+            location: data.client.location.clone(),
             notes: String::from("SIMULATED"),
-            assessment: session_data.chosen_assessment.clone(),
-            condition: session_data.chosen_condition.clone(),
-            therapist: session_data.therapist.clone(),
-            data_collector: session_data.data_collector.clone(),
-            data_collection_type: session_data.data_collection_type.clone(),
+            assessment: data.session.chosen_assessment.clone(),
+            condition: data.session.chosen_condition.clone(),
+            therapist: data.session.therapist.clone(),
+            data_collector: data.session.data_collector.clone(),
+            data_collection_type: crate::data::DataCollectionType::Primary,
         };
 
         // Small chance to make no primary but try to make reli. Oh no an error!
@@ -563,8 +555,6 @@ impl SessionSummary {
         // Create reli data that is slightly different
         // Arbitrary 35% reli is created to simulate inconsistency
         if rng1.random_bool(0.28) {
-            session_data.data_collection_type = crate::data::DataCollectionType::Reliability;
-
             let mut error_val = rand_distr::Normal::new(0.0, 1.0)
                 .unwrap()
                 .sample_iter(&mut rng1);
@@ -608,19 +598,19 @@ impl SessionSummary {
                 duration_data: timeline.calculate_duration_data(&ksf),
                 timeline: timeline.clone(),
                 ksf: ksf.clone(),
-                client_name: client.name.clone(),
-                client_id: client.id.clone(),
-                case_manager: client.case_manager.clone(),
-                primary_therapist: client.primary_therapist.clone(),
+                client_name: data.client.name.clone(),
+                client_id: data.client.id.clone(),
+                case_manager: data.client.case_manager.clone(),
+                primary_therapist: data.client.primary_therapist.clone(),
                 session_number: data.current_session,
-                days_since_admission: client.days_since_admission().unwrap_or(i32::MIN),
-                location: client.location.clone(),
-                assessment: session_data.chosen_assessment.clone(),
-                condition: session_data.chosen_condition.clone(),
-                therapist: session_data.therapist.clone(),
-                data_collector: session_data.data_collector.clone(),
-                data_collection_type: session_data.data_collection_type.clone(),
+                days_since_admission: data.client.days_since_admission().unwrap_or(-99999),
+                location: data.client.location.clone(),
                 notes: String::from("SIMULATED"),
+                assessment: data.session.chosen_assessment.clone(),
+                condition: data.session.chosen_condition.clone(),
+                therapist: data.session.therapist.clone(),
+                data_collector: data.session.data_collector.clone(),
+                data_collection_type: crate::data::DataCollectionType::Reliability,
             };
 
             reli.save_to_folder(path)

@@ -68,11 +68,11 @@ impl DataPro {
                         if ui.large_button("Shuffle List").clicked() {
                             self.go_to_shuffler();
                         }
-                        ui.add_space(4.0);
+                        // ui.add_space(4.0);
 
-                        if ui.large_button("Timers").clicked() {
-                            self.go_to_timers();
-                        }
+                        // if ui.large_button("Timers").clicked() {
+                        //     self.go_to_timers();
+                        // }
 
                         ui.add_space(4.0);
                         ui.separator();

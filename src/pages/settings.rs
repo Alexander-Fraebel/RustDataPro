@@ -136,9 +136,11 @@ impl DataPro {
                             .expect("unable to find condition")
                             .clone();
                     }
+
                     // Update the files
                     self.save_client()
                         .expect("unable to save client information");
+
                     // Bring the user to the prep session page
                     self.go_to_prep_session();
                 }
