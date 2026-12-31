@@ -316,11 +316,11 @@ impl SessionSummary {
         let mut row = 1;
         let mut col = 0;
         information.write_with_format(row, col, "Session:", &bold)?;
-        information.write(row, col + 1, self.session_number)?;
+        information.write_with_format(row, col + 1, self.session_number, &centered)?;
         row += 1;
 
         information.write_with_format(row, col, "DOA:", &bold)?;
-        information.write(row, col + 1, self.days_since_admission)?;
+        information.write_with_format(row, col + 1, self.days_since_admission, &centered)?;
         row += 1;
 
         information.write_with_format(row, col, "Active Time:", &bold)?;
@@ -333,19 +333,24 @@ impl SessionSummary {
         row = 1;
         col += 3;
         information.write_with_format(row, col, "Assessment:", &bold)?;
-        information.write(row, col + 1, &self.assessment)?;
+        information.write_with_format(row, col + 1, &self.assessment, &centered)?;
         row += 1;
 
         information.write_with_format(row, col, "Condition:", &bold)?;
-        information.write(row, col + 1, &self.condition)?;
+        information.write_with_format(row, col + 1, &self.condition, &centered)?;
         row += 1;
 
         information.write_with_format(row, col, "Data Type:", &bold)?;
-        information.write(row, col + 1, self.data_collection_type.to_string())?;
+        information.write_with_format(
+            row,
+            col + 1,
+            self.data_collection_type.to_string(),
+            &centered,
+        )?;
         row += 1;
 
         information.write_with_format(row, col, "Location:", &bold)?;
-        information.write(row, col + 1, &self.location)?;
+        information.write_with_format(row, col + 1, &self.location, &centered)?;
 
         ///////////////////////
         // Summarize the KSF //
@@ -357,29 +362,13 @@ impl SessionSummary {
         information.write_with_format(row, col + 1, "Description", &centered_underlined)?;
         row += 1;
         for (key, desc) in self.ksf.freq.iter() {
-            match key {
-                AbstractKey::Single(k) => {
-                    information.write_with_format(row, col, k.symbol_or_name(), &centered_bold)?;
-                    information.write(row, col + 1, desc)?;
-                }
-                _ => {
-                    information.write_with_format(row, col, desc, &centered_bold)?;
-                    information.write(row, col + 1, key.to_string())?;
-                }
-            }
+            information.write_with_format(row, col, key.to_string(), &centered_bold)?;
+            information.write_with_format(row, col + 1, desc, &centered)?;
             row += 1;
         }
         for (key, desc) in self.ksf.dura.iter() {
-            match key {
-                AbstractKey::Single(k) => {
-                    information.write_with_format(row, col, k.symbol_or_name(), &centered_bold)?;
-                    information.write(row, col + 1, desc)?;
-                }
-                _ => {
-                    information.write_with_format(row, col, desc, &centered_bold)?;
-                    information.write(row, col + 1, key.to_string())?;
-                }
-            }
+            information.write_with_format(row, col, key.to_string(), &centered_bold)?;
+            information.write_with_format(row, col + 1, desc, &centered)?;
             row += 1;
         }
 
@@ -398,7 +387,7 @@ impl SessionSummary {
         summary.write_with_format(frow + 3, 1, "RPM", &bold)?;
         let mut col = 2;
         let mins_active = self.active_time / 60.0;
-        for (key, count) in self.frequency_data.iter().filter(|k| k.0.is_single()) {
+        for (key, count) in self.frequency_data.iter() {
             summary.write_with_format(frow + 1, col, key.to_string(), &centered_bold)?;
             summary.write_with_format(frow + 2, col, *count, &centered)?;
             summary.write_with_format(frow + 3, col, *count / mins_active, &one_decimal)?;
@@ -417,7 +406,7 @@ impl SessionSummary {
         let mut col = 2;
         let at = self.active_time;
 
-        for (key, (count, duration)) in self.duration_data.iter().filter(|k| k.0.is_single()) {
+        for (key, (count, duration)) in self.duration_data.iter() {
             summary.write_with_format(d_row + 1, col, key.to_string(), &centered_bold)?;
             summary.write_with_format(d_row + 2, col, *duration, &one_decimal)?;
             summary.write_with_format(d_row + 3, col, *count, &centered)?;
@@ -454,8 +443,6 @@ impl SessionSummary {
             data.chosen_condition_name(),
             data.chosen_assessment_name(),
         )));
-
-        // let client = &data.client;
 
         let ksf = data.chosen_ksf().unwrap();
 
