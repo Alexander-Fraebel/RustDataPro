@@ -19,12 +19,10 @@ impl DataPro {
     pub fn view_shuffler(&mut self, ui: &mut Ui) {
         egui::CentralPanel::default().show(ui, |ui| {
             ui.add_space(10.0);
-            ui.label(
-                "Type each item on a seperate line. Empty lines will be removed when shuffling.",
-            );
+            ui.label("Separate items with commas or place them on seperate lines.");
             ui.add_space(10.0);
             if ui.button("Shuffle").clicked() {
-                let mut list: Vec<&str> = self.randomness_page.list.split('\n').collect();
+                let mut list: Vec<&str> = self.randomness_page.list.split(&['\n', ',']).collect();
                 list.shuffle(&mut self.rng);
                 let rep = list
                     .iter()

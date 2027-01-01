@@ -49,6 +49,8 @@ pub struct Config {
     pub last_therapist: String,
     #[serde(default)]
     pub last_data_collector: String,
+    // #[serde(default)]
+    // pub suffler_state: String,
 }
 
 impl Default for Config {
@@ -58,6 +60,7 @@ impl Default for Config {
             root_dir: hardcoded_root_dir(),
             last_therapist: String::default(),
             last_data_collector: String::default(),
+            // suffler_state: String::default(),
         }
     }
 }

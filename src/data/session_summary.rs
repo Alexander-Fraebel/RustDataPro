@@ -413,7 +413,6 @@ impl SessionSummary {
             summary.write_with_format(d_row + 4, col, duration / at, &percentage)?;
             col += 1;
         }
-
         summary.write_with_format(d_row + 1, col, "AT", &centered_bold)?;
         summary.write_with_format(d_row + 2, col, at, &one_decimal)?;
         summary.write_with_format(d_row + 3, col, 1, &centered)?;
