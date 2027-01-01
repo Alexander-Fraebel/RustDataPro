@@ -132,7 +132,9 @@ impl SessionSummary {
         out.frequency_data = out.timeline.calculate_frequency_data(&out.ksf);
         out.duration_data = out.timeline.calculate_duration_data(&out.ksf);
 
-        (out.total_time, out.active_time, out.pause_time) = out.timeline.calculate_durations();
+        out.total_time = out.timeline.time_total();
+        out.active_time = out.timeline.time_active();
+        out.pause_time = out.timeline.time_paused();
 
         Ok(out)
     }
@@ -186,7 +188,7 @@ impl SessionSummary {
                 || result.data_collection_type != out.data_collection_type
             {
                 return Err(anyhow::anyhow!(
-                    "when merging files all of the following must be the same: client_name, client_id, assessment, condition, ksf, and data_collection_type"
+                    "when merging files all of the following must be the same: client_id, assessment, condition, ksf, and data_collection_type"
                 ));
             }
 
@@ -219,23 +221,25 @@ impl SessionSummary {
         Ok(out)
     }
 
-    /// Is this file the complement of another file? Do they have the same Ksf, Client ID, Session Number, Assessment, and Condition?
+    /// Is this file the complement of another file?
+    /// They must have the same Ksf, Client ID, Session Number, Assessment, and Condition.
+    /// They must have opposite data collection types.
     pub fn complement_of(&self, other: &Self) -> Result<()> {
         let mut err = Vec::new();
         if self.ksf != other.ksf {
-            err.push("KSFs do not match");
+            err.push("KSFs do not match.");
         }
         if self.client_id != other.client_id {
-            err.push("Client IDs do not match");
+            err.push("Client IDs do not match.");
         }
         if self.session_number != other.session_number {
-            err.push("Session Numbers do not match");
+            err.push("Session Numbers do not match.");
         }
         if self.assessment != other.assessment {
-            err.push("Assessments do not match");
+            err.push("Assessments do not match.");
         }
         if self.condition != other.condition {
-            err.push("Conditions do not match");
+            err.push("Conditions do not match.");
         }
         if other.data_collection_type == self.data_collection_type {
             err.push("Both files have the same data collection type.");
@@ -258,7 +262,7 @@ impl SessionSummary {
 
     pub fn file_name_stem(&self) -> String {
         format!(
-            "{:>03}{}-{}-{}-{}", // three digit aligned session number is sufficient for six sessions every working day for about seven months
+            "{:>03}{}-{:->5}-{:->5}-{}", // three digit aligned session number is sufficient for six sessions every working day for about seven months
             self.session_number,
             self.data_collection_type.abbrev(),
             self.assessment
@@ -508,13 +512,11 @@ impl SessionSummary {
 
         timeline.push((Key::Escape, session_time));
 
-        let (tt, pt, at) = timeline.calculate_durations();
-
         SessionSummary {
             session_start_time: date_time_string(&Local::now()),
-            total_time: tt,
-            pause_time: pt,
-            active_time: at,
+            total_time: timeline.time_total(),
+            pause_time: timeline.time_paused(),
+            active_time: timeline.time_active(),
             frequency_data: timeline.calculate_frequency_data(&ksf),
             duration_data: timeline.calculate_duration_data(&ksf),
             timeline: timeline.clone(),
@@ -565,7 +567,7 @@ impl SessionSummary {
                 .sample_iter(&mut rng1);
 
             // Jitter the timing for the keypresses
-            let max_time = reli.timeline.total_time();
+            let max_time = reli.timeline.time_total();
             for (_k, t) in reli.timeline.iter_mut().skip(1) {
                 *t += error_val.next().unwrap();
                 if *t < 0.0 {
@@ -581,7 +583,7 @@ impl SessionSummary {
             loop {
                 let step = 7.0 + (error_val.next().unwrap() * 2.0);
                 let hi = lo + step;
-                if hi >= reli.timeline.total_time() {
+                if hi >= reli.timeline.time_total() {
                     break;
                 }
                 if rand::RngExt::random_bool(&mut rng2, 0.1) {
@@ -595,11 +597,9 @@ impl SessionSummary {
                 lo += step;
             }
 
-            let (tt, pt, at) = reli.timeline.calculate_durations();
-
-            reli.total_time = tt;
-            reli.active_time = at;
-            reli.pause_time = pt;
+            reli.total_time = reli.timeline.time_total();
+            reli.active_time = reli.timeline.time_active();
+            reli.pause_time = reli.timeline.time_paused();
             reli.frequency_data = reli.timeline.calculate_frequency_data(&reli.ksf);
             reli.duration_data = reli.timeline.calculate_duration_data(&reli.ksf);
 

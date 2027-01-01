@@ -105,17 +105,41 @@ impl DataPro {
                     quick_error!(solo_reli.save_to_folder(self.path_assessment_dir()));
                     self.data.increment_current_session();
 
-                    // Session with the wrong KSF
-                    self.data.session.chosen_ksf_name = String::from("SkillAcc");
-                    SessionSummary::simulate_session(
-                        self.path_assessment_dir(),
-                        &mut self.data,
+                    // Session without matching conditions
+                    let x = SessionSummary::simulate_session_data(
+                        &self.data,
                         seed,
+                        DataCollectionType::Primary,
                     );
+                    quick_error!(x.save_to_folder(self.path_assessment_dir()));
                     random_condition!(self.data, &mut rng);
-                    self.data.session.chosen_ksf_name = String::from("SevereBx");
+                    let x = SessionSummary::simulate_session_data(
+                        &self.data,
+                        seed,
+                        DataCollectionType::Reliability,
+                    );
+                    quick_error!(x.save_to_folder(self.path_assessment_dir()));
+                    self.data.increment_current_session();
 
-                    self.blank_session_results();
+                    // Session without matching ksfs or matching conditions
+                    let x = SessionSummary::simulate_session_data(
+                        &self.data,
+                        seed,
+                        DataCollectionType::Primary,
+                    );
+                    quick_error!(x.save_to_folder(self.path_assessment_dir()));
+                    self.data.session.chosen_ksf_name =
+                        self.data.ksfs.iter().last().unwrap().0.clone();
+                    random_condition!(self.data, &mut rng);
+                    let x = SessionSummary::simulate_session_data(
+                        &self.data,
+                        seed,
+                        DataCollectionType::Reliability,
+                    );
+                    quick_error!(x.save_to_folder(self.path_assessment_dir()));
+                    self.data.increment_current_session();
+                    self.data.session.chosen_ksf_name =
+                        self.data.ksfs.iter().next().unwrap().0.clone();
                 }
             });
 

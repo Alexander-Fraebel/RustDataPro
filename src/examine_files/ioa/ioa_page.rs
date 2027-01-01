@@ -206,7 +206,14 @@ impl IoaPage {
     pub fn calculate_ioa(&mut self, ioa_directory: &PathBuf) -> Result<()> {
         // Determine the KSF to use based on the history of KSFs presented.
         let mut merged_ksf = Ksf::default();
-        for (p, _, _) in self.data.iter_paired_summaries() {
+        for (p, r, _) in self.data.iter_paired_summaries() {
+            if let Err(e) = p.complement_of(&r) {
+                return Err(anyhow::anyhow!(
+                    "cannot compare files for session {} because:\n{}",
+                    p.session_number,
+                    e
+                ));
+            }
             merged_ksf.merge(&p.ksf)
         }
 
@@ -328,6 +335,7 @@ impl DataPro {
                     .show(ui, |ui| {
                         egui::Grid::new("compare_prim_and_reli_grid")
                             .min_col_width(40.0)
+                            .striped(true)
                             .show(ui, |ui| {
                                 ui.label(RichText::new("Primary Files").monospace().underline());
                                 ui.label("");
@@ -357,21 +365,16 @@ impl DataPro {
                                             ui.monospace("");
                                         }
                                         (Some((p_res, p_path)), Some((r_res, r_path))) => {
-                                            let p_name = quick_file_name(&p_path);
-                                            let r_name = quick_file_name(&r_path);
+                                            ui.monospace(quick_file_name(&p_path));
+                                            ui.monospace("");
+                                            ui.monospace(quick_file_name(&r_path));
 
                                             match p_res.complement_of(&r_res) {
                                                 Ok(_) => {
-                                                    ui.monospace(p_name);
-                                                    ui.monospace("");
-                                                    ui.monospace(r_name);
                                                     ui.monospace("");
                                                 }
                                                 Err(e) => {
-                                                    ui.monospace(red_text(p_name));
-                                                    ui.monospace("");
-                                                    ui.monospace(red_text(r_name));
-                                                    ui.monospace(e.to_string());
+                                                    ui.monospace(red_text(e.to_string()));
                                                 }
                                             }
                                         }

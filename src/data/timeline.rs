@@ -116,8 +116,17 @@ impl Timeline {
         }
     }
 
-    pub fn total_time(&self) -> f32 {
+    pub fn time_total(&self) -> f32 {
         self.iter().map(|(_, t)| *t).last().unwrap_or(0.0)
+    }
+
+    pub fn time_active(&self) -> f32 {
+        let pause_time = self.key_statistics(&Key::Space).1;
+        self.time_total() - pause_time
+    }
+
+    pub fn time_paused(&self) -> f32 {
+        self.key_statistics(&Key::Space).1
     }
 
     /// Return a pain with how many times the key was pressed and the total time that key was on, assuming it was off at the start of session.
@@ -140,7 +149,7 @@ impl Timeline {
         }
         // Capture the time implied if the key was still on when session ended
         if key_on {
-            duration += self.total_time() - last_click;
+            duration += self.time_total() - last_click;
         }
         (count as f32, duration)
     }
@@ -212,7 +221,7 @@ impl Timeline {
 
         // If both keys are on at the end of session update the time
         if l_on && r_on {
-            duration += self.total_time() - last_started
+            duration += self.time_total() - last_started
         }
 
         (count, duration)
@@ -312,14 +321,14 @@ impl Timeline {
         map
     }
 
-    /// Return (Total Time, Active Time, Pause Time) as implied by the Timeline.
-    pub fn calculate_durations(&self) -> (f32, f32, f32) {
-        let total_time = self.total_time();
-        let pause_time = self.key_statistics(&Key::Space).1;
-        let active_time = total_time - pause_time;
+    // /// Return (Total Time, Active Time, Pause Time) as implied by the Timeline.
+    // pub fn calculate_durations(&self) -> (f32, f32, f32) {
+    //     let total_time = self.time_total();
+    //     let pause_time = self.key_statistics(&Key::Space).1;
+    //     let active_time = total_time - pause_time;
 
-        (total_time, active_time, pause_time)
-    }
+    //     (total_time, active_time, pause_time)
+    // }
 
     pub fn single_key_times(&self, key: &Key) -> impl Iterator<Item = f32> {
         self.iter().filter(move |e| e.0 == *key).map(|e| e.1)
