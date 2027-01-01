@@ -84,7 +84,7 @@ impl DataPro {
                     let mut rng = StdRng::seed_from_u64(seed);
 
                     // Create a bunch of ordinary sessions
-                    for _ in 1..10 {
+                    for _ in 1..4 {
                         SessionSummary::simulate_session(
                             self.path_assessment_dir(),
                             &mut self.data,
@@ -104,6 +104,16 @@ impl DataPro {
                     );
                     quick_error!(solo_reli.save_to_folder(self.path_assessment_dir()));
                     self.data.increment_current_session();
+
+                    // Session with the wrong KSF
+                    self.data.session.chosen_ksf_name = String::from("SkillAcc");
+                    SessionSummary::simulate_session(
+                        self.path_assessment_dir(),
+                        &mut self.data,
+                        seed,
+                    );
+                    random_condition!(self.data, &mut rng);
+                    self.data.session.chosen_ksf_name = String::from("SevereBx");
 
                     self.blank_session_results();
                 }

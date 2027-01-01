@@ -44,17 +44,17 @@ impl ClientInfo {
 
     pub fn example() -> Self {
         Self {
-            name: String::from("Example Client"),
+            name: String::from("Example"),
             id: String::from(EXAMPLE_CLIENT_ID),
-            case_manager: String::from("Manager Name"),
-            primary_therapist: String::from("BCBA Name"),
+            case_manager: String::from("Doctor"),
+            primary_therapist: String::from("BCBA"),
             date_of_admission: Local::now()
                 .date_naive()
                 .checked_sub_days(Days::new(30))
                 .unwrap()
                 .format(crate::config::DATE_FORMAT)
                 .to_string(),
-            location: String::from("Room Number"),
+            location: String::from("Room"),
             ksfs_path: String::new(),
             assessments_path: String::new(),
         }

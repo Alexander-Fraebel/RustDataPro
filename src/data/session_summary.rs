@@ -308,7 +308,7 @@ impl SessionSummary {
         information.set_column_width_pixels(column_name_to_number("E"), 90)?;
         information.set_column_width_pixels(column_name_to_number("F"), 20)?;
         information.set_column_width_pixels(column_name_to_number("G"), 90)?;
-        information.set_column_width_pixels(column_name_to_number("H"), 90)?;
+        information.set_column_width_pixels(column_name_to_number("H"), 120)?;
 
         ///////////////////////////////
         // Basic Session Information //
