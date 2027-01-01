@@ -46,6 +46,7 @@ fn ksf_scroller(app: &mut DataPro, ui: &mut egui::Ui) -> egui::scroll_area::Scro
     ui.style_mut().spacing.scroll = egui::style::ScrollStyle::solid();
     ui.add_space(10.0);
     egui::ScrollArea::vertical()
+        .max_width(300.0)
         .min_scrolled_height(450.0)
         .id_salt("ksf_scroller")
         .show(ui, |ui| {
@@ -83,7 +84,9 @@ fn ksf_scroller(app: &mut DataPro, ui: &mut egui::Ui) -> egui::scroll_area::Scro
                     "Duration Keys",
                 );
 
-                ui.add_space(30.0);
+                ui.add_space(10.0);
+                ui.separator();
+                ui.add_space(20.0);
             }
         })
 }
@@ -105,10 +108,6 @@ fn ksf_controller(app: &mut DataPro, ui: &mut egui::Ui) {
             }
         });
         ui.add_space(30.0);
-        ui.vertical(|ui| {
-            ui.add_space(10.0);
-            ui.label("The allowed Key definitions are as follows.\n\nSingle: any digit or any letter of the alphabet\nSum: A + B + C\nDuring: A during B\nNotDuring: A not during B")
-        });
     });
 }
 

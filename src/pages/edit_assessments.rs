@@ -220,20 +220,12 @@ impl DataPro {
                     windows_error_dialog(e)
                 } else {
                     quick_error!(self.load_assessments());
-                    for (name, assessment) in self.data.assessments.iter() {
+                    for (name, _) in self.data.assessments.iter() {
                         let assessment_folder_path = self.path_to_session_records_dir().join(name);
                         if !assessment_folder_path.exists() {
                             quick_error!(
                                 std::fs::create_dir(assessment_folder_path.clone()).context("")
                             );
-                        }
-                        for condition in assessment.conditions.iter() {
-                            let condition_folder_path = assessment_folder_path.join(condition);
-                            if !condition_folder_path.exists() {
-                                quick_error!(
-                                    std::fs::create_dir(condition_folder_path).context("")
-                                );
-                            }
                         }
                     }
                 }

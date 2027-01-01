@@ -114,7 +114,6 @@ impl DataPro {
             Err(e) => panic!("{e}"),
         };
         cc.egui_ctx.set_pixels_per_point(config.zoom);
-
         cc.egui_ctx.set_visuals(Visuals::dark());
 
         // Custom monospace font
@@ -271,13 +270,13 @@ impl DataPro {
         }
     }
 
-    /// Path to client_data.txt if a client has been chosen or the default directory otherwise.
+    /// Path to client_data.json if a client has been chosen or the default directory otherwise.
     pub fn path_to_client_data(&self) -> PathBuf {
         self.path_to(CLIENT_DATA_FILE_NAME)
             .unwrap_or_else(|_| self.root_dir())
     }
 
-    /// Path to assessments.txt if a client has been chosen or the default directory otherwise.
+    /// Path to assessments.json if a client has been chosen or the default directory otherwise.
     pub fn path_to_assessments(&self) -> PathBuf {
         if self.data.client.assessments_path.is_empty() {
             self.path_to(ASSESSMENTS_FILE_NAME)
@@ -287,7 +286,7 @@ impl DataPro {
         }
     }
 
-    /// Path to ksf_data.txt if a client has been chosen or the default directory otherwise.
+    /// Path to ksf_data.json if a client has been chosen or the default directory otherwise.
     pub fn path_to_ksf_data(&self) -> PathBuf {
         if self.data.client.ksfs_path.is_empty() {
             self.path_to(KSF_FILE_NAME)
@@ -372,7 +371,7 @@ impl DataPro {
             }
             Err(e) => {
                 windows_error_dialog(e.context(format!(
-                    "unable to read {}, the file may be missing or corrupt",
+                    "unable to read {}, the file may be missing or contain errors",
                     KSF_FILE_NAME
                 )));
                 // self.overwrite_ksf_data()?;
@@ -400,7 +399,7 @@ impl DataPro {
             }
             Err(e) => {
                 windows_error_dialog(e.context(format!(
-                    "unable to read {}, the file may be missing or corrupt",
+                    "unable to read {}, the file may be missing or contain errors",
                     ASSESSMENTS_FILE_NAME
                 )));
                 // self.overwrite_assessments()?;
@@ -465,7 +464,7 @@ impl DataPro {
     pub fn load_client(&mut self, path: &PathBuf) {
         // Determine if the client file exists
         match ClientInfo::from_json_file(&Path::new(path).join(CLIENT_DATA_FILE_NAME))
-            .context("error reading client_data.txt")
+            .context("error reading client_data.json")
         {
             Ok(client) => {
                 // Clear all data to no fields are ptentially left dirty.
@@ -517,7 +516,7 @@ impl DataPro {
                             }
                         } else {
                             windows_error_dialog(e.context(format!(
-                                "unable to read {}\nthe file may be corrupt",
+                                "unable to read {}\nthe file may contain errors",
                                 KSF_FILE_NAME
                             )));
                         }
@@ -556,7 +555,7 @@ impl DataPro {
                             }
                         } else {
                             windows_error_dialog(e.context(format!(
-                                "unable to read {}\nthe file may be corrupt",
+                                "unable to read {}\nthe file may contain errors",
                                 ASSESSMENTS_FILE_NAME
                             )));
                         }
@@ -621,6 +620,7 @@ impl eframe::App for DataPro {
             Page::Merger => self.view_file_merger(ui),
             Page::Rebuilder => self.view_file_rebuilder(ui),
             Page::Visualizer => self.view_visualizer_page(ui),
+            Page::Tutorial => self.view_tutorial_page(ui),
         }
     }
 }

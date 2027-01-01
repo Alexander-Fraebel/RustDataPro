@@ -5,11 +5,6 @@ impl DataPro {
         egui::CentralPanel::default().show(ui, |ui| {
             ui.add_space(16.0);
 
-            if ui.large_button("Interobserver Agreement").clicked() {
-                self.go_to_ioa();
-            }
-            ui.add_space(16.0);
-
             if ui.large_button("Collate Files").clicked() {
                 self.go_to_collate();
             }

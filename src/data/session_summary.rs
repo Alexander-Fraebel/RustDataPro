@@ -423,22 +423,20 @@ impl SessionSummary {
 
     crate::to_and_from_json!(self, "SessionSummary");
 
-    pub fn simulate_session(path: std::path::PathBuf, data: &mut ClientAndSessionInfo, seed: u64) {
+    pub fn simulate_session_data(
+        data: &ClientAndSessionInfo,
+        seed: u64,
+        data_type: DataCollectionType,
+    ) -> Self {
         use rand::{RngExt, make_rng, rngs::StdRng, seq::IndexedRandom};
 
-        // Fixed seed for consitency across trials
+        // PRNG using just the seed for values that are constant across simulated sessions
         let mut fixed_rng: StdRng = StdRng::seed_from_u64(seed);
 
-        // PRNGs based on the current session and the seed
-        let mut rng1 = StdRng::seed_from_u64(hash((
+        // PRNG based on the current session and the seed
+        let mut rng = StdRng::seed_from_u64(hash((
             seed,
             data.current_session,
-            data.chosen_condition_name(),
-            data.chosen_assessment_name(),
-        )));
-        let mut rng2 = StdRng::seed_from_u64(hash((
-            seed.wrapping_mul(2),
-            data.current_session.wrapping_mul(3),
             data.chosen_condition_name(),
             data.chosen_assessment_name(),
         )));
@@ -472,7 +470,7 @@ impl SessionSummary {
         }
 
         // Reciprocal of the average time between keypresses
-        let lambda: f32 = 1.0 / ((rng1.random::<f32>() + 1.0) * 2.0);
+        let lambda: f32 = 1.0 / ((rng.random::<f32>() + 1.0) * 2.0);
         let mut key_press_rng: StdRng = make_rng();
         let mut next_press = rand_distr::Exp::new(lambda)
             .unwrap()
@@ -490,11 +488,11 @@ impl SessionSummary {
             session_time = session_time + gap;
 
             let t = session_time;
-            if rng1.random_bool(0.7) {
-                let k = f_rates.choose_weighted(&mut rng1, |item| item.1).unwrap().0;
+            if rng.random_bool(0.7) {
+                let k = f_rates.choose_weighted(&mut rng, |item| item.1).unwrap().0;
                 timeline.push((k, t));
             } else {
-                let k = d_rates.choose_weighted(&mut rng1, |item| item.1).unwrap().0;
+                let k = d_rates.choose_weighted(&mut rng, |item| item.1).unwrap().0;
                 timeline.push((k, t));
                 if d_keys_used.remove(&k).is_none() {
                     d_keys_used.insert(k, t);
@@ -510,11 +508,13 @@ impl SessionSummary {
 
         timeline.push((Key::Escape, session_time));
 
-        let prim = SessionSummary {
+        let (tt, pt, at) = timeline.calculate_durations();
+
+        SessionSummary {
             session_start_time: date_time_string(&Local::now()),
-            total_time: session_time,
-            pause_time: 0.0,
-            active_time: session_time,
+            total_time: tt,
+            pause_time: pt,
+            active_time: at,
             frequency_data: timeline.calculate_frequency_data(&ksf),
             duration_data: timeline.calculate_duration_data(&ksf),
             timeline: timeline.clone(),
@@ -531,23 +531,42 @@ impl SessionSummary {
             condition: data.session.chosen_condition.clone(),
             therapist: data.session.therapist.clone(),
             data_collector: data.session.data_collector.clone(),
-            data_collection_type: crate::data::DataCollectionType::Primary,
-        };
+            data_collection_type: data_type,
+        }
+    }
 
-        // Small chance to make no primary but try to make reli. Oh no an error!
+    pub fn simulate_session(path: std::path::PathBuf, data: &mut ClientAndSessionInfo, seed: u64) {
+        let prim = Self::simulate_session_data(data, seed, DataCollectionType::Primary);
+
         prim.save_to_folder(path.clone())
             .expect("error saving simulated data");
 
+        let mut rng1 = rand::rngs::StdRng::seed_from_u64(hash((
+            seed,
+            data.current_session,
+            data.chosen_condition_name(),
+            data.chosen_assessment_name(),
+        )));
+        let mut rng2 = rand::rngs::StdRng::seed_from_u64(hash((
+            seed.wrapping_mul(2),
+            data.current_session.wrapping_mul(3),
+            data.chosen_condition_name(),
+            data.chosen_assessment_name(),
+        )));
+
         // Create reli data that is slightly different
-        // Arbitrary 35% reli is created to simulate inconsistency
-        if rng1.random_bool(0.28) {
+        // Arbitrary 28% reli is created to simulate inconsistency
+        if rand::RngExt::random_bool(&mut rng1, 0.28) {
+            let mut reli = prim.clone();
+            reli.data_collection_type = DataCollectionType::Reliability;
+
             let mut error_val = rand_distr::Normal::new(0.0, 1.0)
                 .unwrap()
                 .sample_iter(&mut rng1);
 
             // Jitter the timing for the keypresses
-            let max_time = timeline.total_time();
-            for (_k, t) in timeline.iter_mut().skip(1) {
+            let max_time = reli.timeline.total_time();
+            for (_k, t) in reli.timeline.iter_mut().skip(1) {
                 *t += error_val.next().unwrap();
                 if *t < 0.0 {
                     *t = 0.0;
@@ -562,11 +581,12 @@ impl SessionSummary {
             loop {
                 let step = 7.0 + (error_val.next().unwrap() * 2.0);
                 let hi = lo + step;
-                if hi >= timeline.total_time() {
+                if hi >= reli.timeline.total_time() {
                     break;
                 }
-                if rng2.random_bool(0.1) {
-                    timeline = timeline
+                if rand::RngExt::random_bool(&mut rng2, 0.1) {
+                    reli.timeline = reli
+                        .timeline
                         .iter()
                         .cloned()
                         .filter(|t| t.1 < lo || t.1 > hi)
@@ -575,29 +595,13 @@ impl SessionSummary {
                 lo += step;
             }
 
-            let reli = SessionSummary {
-                session_start_time: date_time_string(&Local::now()),
-                total_time: session_time,
-                pause_time: 0.0,
-                active_time: session_time,
-                frequency_data: timeline.calculate_frequency_data(&ksf),
-                duration_data: timeline.calculate_duration_data(&ksf),
-                timeline: timeline.clone(),
-                ksf: ksf.clone(),
-                client_name: data.client.name.clone(),
-                client_id: data.client.id.clone(),
-                case_manager: data.client.case_manager.clone(),
-                primary_therapist: data.client.primary_therapist.clone(),
-                session_number: data.current_session,
-                days_since_admission: data.client.days_since_admission().unwrap_or(-99999),
-                location: data.client.location.clone(),
-                notes: String::from("SIMULATED"),
-                assessment: data.session.chosen_assessment.clone(),
-                condition: data.session.chosen_condition.clone(),
-                therapist: data.session.therapist.clone(),
-                data_collector: data.session.data_collector.clone(),
-                data_collection_type: crate::data::DataCollectionType::Reliability,
-            };
+            let (tt, pt, at) = reli.timeline.calculate_durations();
+
+            reli.total_time = tt;
+            reli.active_time = at;
+            reli.pause_time = pt;
+            reli.frequency_data = reli.timeline.calculate_frequency_data(&reli.ksf);
+            reli.duration_data = reli.timeline.calculate_duration_data(&reli.ksf);
 
             reli.save_to_folder(path)
                 .expect("error saving simulated data");

@@ -10,9 +10,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub const CLIENT_DATA_FILE_NAME: &'static str = "client_data.txt";
-pub const ASSESSMENTS_FILE_NAME: &'static str = "assessments.txt";
-pub const KSF_FILE_NAME: &'static str = "ksf_data.txt";
+pub const CLIENT_DATA_FILE_NAME: &'static str = "client_data.json";
+pub const ASSESSMENTS_FILE_NAME: &'static str = "assessments.json";
+pub const KSF_FILE_NAME: &'static str = "ksf_data.json";
 pub const CONFIG_FILE_NAME: &'static str = "config.json";
 pub const SESSION_DATA_FOLDER_NAME: &'static str = "Session Records";
 pub const IOA_DATA_FOLDER_NAME: &'static str = "IOA Data";

@@ -37,36 +37,23 @@ impl CreateClient {
         *self = Self::default()
     }
 
-    pub fn create_new_client_folder(
+    pub fn create_example_client_folder(
         &mut self,
         root_directory: &PathBuf,
-        example: bool,
+        client_id: &str,
     ) -> Result<()> {
-        let ksf = if example {
-            KsfsData::example()
-        } else {
-            KsfsData::default()
-        };
-        let assessments = if example {
-            AssessmentsData::example()
-        } else {
-            AssessmentsData::default()
-        };
-        let client = if example {
-            &ClientInfo::example()
-        } else {
-            &self.client
-        };
+        let ksf = KsfsData::example();
+        let assessments = AssessmentsData::example();
+        let mut client = ClientInfo::example();
+        client.id = client_id.to_string();
 
         let client_path = Path::new(root_directory).join(client.id.to_string());
 
         // Delete the client folder for the example in case it has already been created
         // Avoids a confusing error during the tutorial
-        if example {
-            if let Ok(b) = std::fs::exists(&client_path) {
-                if b {
-                    std::fs::remove_dir_all(&client_path)?;
-                }
+        if let Ok(b) = std::fs::exists(&client_path) {
+            if b {
+                std::fs::remove_dir_all(&client_path)?;
             }
         }
 
@@ -89,17 +76,48 @@ impl CreateClient {
         writer.write_all(assessments.to_json()?.as_bytes())?;
         writer.flush()?;
 
-        // Populate the Session Data fold
+        // Populate the Session Data folder
         for (name, _) in assessments.iter() {
             std::fs::create_dir(&client_path.join(SESSION_DATA_FOLDER_NAME).join(name))?;
-            // for condition in assessment.conditions.iter() {
-            //     std::fs::create_dir(
-            //         client_path
-            //             .join(SESSION_DATA_FOLDER_NAME)
-            //             .join(name)
-            //             .join(condition),
-            //     )?;
-            // }
+        }
+
+        // Create a template KSFs file
+        let mut writer = File::create_new(Path::new(&client_path.join(KSF_FILE_NAME)))?;
+        writer.write_all(ksf.to_json()?.as_bytes())?;
+        writer.flush()?;
+
+        Ok(())
+    }
+
+    pub fn create_new_client_folder(&mut self, root_directory: &PathBuf) -> Result<()> {
+        let ksf = KsfsData::default();
+        let assessments = AssessmentsData::default();
+        let client = &self.client;
+
+        let client_path = Path::new(root_directory).join(client.id.to_string());
+
+        // Create a new directory for the client inside the root
+        std::fs::create_dir(&client_path)?;
+
+        // Create the Session Data folder
+        std::fs::create_dir(Path::new(&client_path.join(SESSION_DATA_FOLDER_NAME)))?;
+
+        // Create the IOA folder
+        std::fs::create_dir(Path::new(&client_path.join(IOA_DATA_FOLDER_NAME)))?;
+
+        // Create the client file inside the new directory
+        let mut writer = File::create_new(Path::new(&client_path.join(CLIENT_DATA_FILE_NAME)))?;
+        writer.write_all(client.to_json()?.as_bytes())?;
+        writer.flush()?;
+
+        // Create a default assessments file (blank for real client, populated for example)
+        let mut writer = File::create_new(Path::new(&client_path.join(ASSESSMENTS_FILE_NAME)))?;
+        writer.write_all(assessments.to_json()?.as_bytes())?;
+        writer.flush()?;
+
+        // Populate the Session Data folder
+        for (name, _) in assessments.iter() {
+            std::fs::create_dir(&client_path.join(SESSION_DATA_FOLDER_NAME).join(name))?;
         }
 
         // Create a template KSFs file
@@ -200,7 +218,7 @@ impl DataPro {
                         self.new_client_page.client.trim_all_fields();
                         quick_error!(
                             self.new_client_page
-                                .create_new_client_folder(&self.root_directory, false)
+                                .create_new_client_folder(&self.root_directory)
                         );
                         self.new_client_page.created = true;
                     }

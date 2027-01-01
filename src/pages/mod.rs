@@ -9,6 +9,7 @@ pub mod settings;
 pub mod shuffler;
 pub mod sidebar;
 pub mod timers;
+pub mod tutorial;
 
 pub use edit_assessments::*;
 pub use edit_ksfs::*;

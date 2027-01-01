@@ -57,7 +57,12 @@ impl DataPro {
                         ui.separator();
                         ui.add_space(4.0);
 
-                        if ui.large_button("Examine Files").clicked() {
+                        if ui.large_button("Interobserver Agreement").clicked() {
+                            self.go_to_ioa();
+                        }
+                        ui.add_space(4.0);
+
+                        if ui.large_button("More").clicked() {
                             self.go_to_examine_files();
                         }
 
@@ -68,19 +73,14 @@ impl DataPro {
                         if ui.large_button("Shuffle List").clicked() {
                             self.go_to_shuffler();
                         }
-                        // ui.add_space(4.0);
-
-                        // if ui.large_button("Timers").clicked() {
-                        //     self.go_to_timers();
-                        // }
 
                         ui.add_space(4.0);
                         ui.separator();
-                        // ui.add_space(4.0);
+                        ui.add_space(4.0);
 
-                        // if ui.large_button("Preference Assessments").clicked() {
-                        //     self.go_to_preference_assessment();
-                        // }
+                        if ui.large_button("Tutorial").clicked() {
+                            self.go_to_tutorial();
+                        }
                         ui.add_space(10.0);
 
                         if cfg!(debug_assertions) {

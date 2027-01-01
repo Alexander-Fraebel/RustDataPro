@@ -6,6 +6,7 @@ use std::path::Path;
 use crate::config::try_parse_date;
 
 pub const EXAMPLE_CLIENT_ID: &'static str = "E0123456789";
+pub const TEST_CLIENT_ID: &'static str = "Test_Client";
 
 /// Client information that persists between sessions.
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
